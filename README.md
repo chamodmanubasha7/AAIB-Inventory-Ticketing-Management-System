@@ -180,3 +180,7 @@ All settings: [INSTALLATION.md](docs/INSTALLATION.md#4-settings-and-passwords).
 | Page looks old after a change | Ctrl+F5 |
 
 More: [INSTALLATION.md](docs/INSTALLATION.md#10-problems).
+
+## License
+
+[MIT](LICENSE). The backend is built on CodeIgniter 4, which is also under the MIT license; its copyright lines stay in the file.
