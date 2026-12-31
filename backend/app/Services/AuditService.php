@@ -25,6 +25,12 @@ class AuditService extends BaseService
         'ticket' => 'tickets/', 'maintenance' => 'maintenance/', 'maintenance_request' => 'maintenance/requests/', 'work_order' => 'maintenance/work-orders/', 'maintenance_schedule' => 'maintenance/schedules/', 'inspection' => 'maintenance/inspections/', 'checklist' => 'maintenance/checklists/edit/',
     ];
 
+    /** Pages that need a permission not everybody has who may read the audit log */
+    private const NEEDS = [
+        'user' => ['users.view', 'users.manage'], 'role' => ['roles.manage'], 'branch' => ['branches.manage'], 'location' => ['branches.manage'], 'department' => ['departments.manage'],
+        'category' => ['categories.manage', 'assets.view'], 'supplier' => ['suppliers.manage', 'assets.view'], 'ticket_category' => ['tickets.categories'], 'checklist' => ['maintenance.settings'],
+    ];
+
     public static function typeOf(string $module, string $action): string
     {
         foreach (self::TYPES as $start => $type) {
@@ -36,10 +42,15 @@ class AuditService extends BaseService
         return self::MODULES[$module] ?? $module;
     }
 
-    /** Where to look at the record of an entry. The page itself checks the permission. */
+    /** Where to look at the record of an entry. The page itself checks the permission again. */
     public static function linkOf(array $entry): ?string
     {
         $page = self::PAGES[$entry['record_type'] ?? ''] ?? null;
+
+        $needs = self::NEEDS[$entry['record_type'] ?? ''] ?? [];
+        if ($needs && ! service('auth')->can(...$needs)) {
+            return null;
+        }
 
         return $page && $entry['record_id'] && ! str_contains($entry['action'], 'deleted') ? $page . $entry['record_id'] : null;
     }

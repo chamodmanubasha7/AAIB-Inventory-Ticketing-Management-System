@@ -12,13 +12,6 @@ use CodeIgniter\Database\BaseBuilder;
  */
 class InventoryDashboardService extends BaseService
 {
-    private function scoped(BaseBuilder $b, string $column): BaseBuilder
-    {
-        $scope = service('auth')->branchScope();
-
-        return $scope === null ? $b : $b->where($column, $scope);
-    }
-
     private function inUse(): BaseBuilder
     {
         return $this->scoped($this->db->table('assets a'), 'a.branch_id')->where('a.is_active', 1)->where('a.status !=', 'disposed');
@@ -104,16 +97,8 @@ class InventoryDashboardService extends BaseService
         $rows = $this->scoped($this->db->table('stock_transactions'), 'branch_id')->where('status', 'approved')->whereIn('type', ['receive', 'issue'])
             ->where('transaction_date >=', $from . ' 00:00:00')->where('transaction_date <=', $to . ' 23:59:59')
             ->select("DATE_FORMAT(transaction_date,'%Y-%m') m, SUM(IF(type='receive', quantity, 0)) received, SUM(IF(type='issue', quantity, 0)) issued", false)->groupBy('m')->get()->getResultArray();
-        $rows   = array_column($rows, null, 'm');
-        $labels = $in = $out = [];
-        for ($t = strtotime(substr($from, 0, 7) . '-01'); date('Y-m', $t) <= substr($to, 0, 7); $t = strtotime('+1 month', $t)) {
-            $m        = date('Y-m', $t);
-            $labels[] = date('M Y', $t);
-            $in[]     = (int) ($rows[$m]['received'] ?? 0);
-            $out[]    = (int) ($rows[$m]['issued'] ?? 0);
-        }
 
-        return ['labels' => $labels, 'series' => ['Received' => $in, 'Issued' => $out]];
+        return $this->byMonth($from, $to, ['Received' => array_column($rows, 'received', 'm'), 'Issued' => array_column($rows, 'issued', 'm')]);
     }
 
     /** @param array $low rows of StockItemModel::low() */

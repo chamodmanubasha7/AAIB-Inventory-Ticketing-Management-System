@@ -1,6 +1,6 @@
 import { addDays, auth, can, cfg, cut, date, each, emptyState, entries, facts, field, fmtDate, fmtDateTime, html, icon, label, labels, linkTo, money, postButton, setting, size, statusBadge, sum, today } from '/assets/js/ui.js';
 import { maintenanceExpenseFields } from '/pages/maintenance/expense-fields.js';
-import { fileList } from '/pages/shared/files.js';
+import { filesPanel } from '/pages/shared/files.js';
 import { maintenanceTimeline } from '/pages/maintenance/timeline.js';
 
 export default function maintenanceShowPage({ allow, assignments, canUseParts, costs, expenses, files, history, inspections, m, next, order, parts, stock, templates, workload }) {
@@ -30,7 +30,7 @@ export default function maintenanceShowPage({ allow, assignments, canUseParts, c
     ${m.status === 'in_progress' && m.verification_note ? html`<div class="alert alert-warning">${icon('arrow-return-left')}<span>The report was returned: ${m.verification_note}</span></div>` : ''}
         <section class="panel"><header class="panel-head"><h2>Task</h2></header>
     <div class="panel-body"><p class="prose">${m.problem_description}</p><hr>
-        ${facts({ Asset: linkTo(can('assets.view') ? `assets/${m.asset_id}` : null, `${m.asset_code} – ${m.asset_name}`), 'Asset status': statusBadge(m.asset_status), Category: m.category_name, Branch: m.branch_name, Technician: m.technician_name, Scheduled: `${fmtDate(m.scheduled_date)}${time}`, 'Expected completion': fmtDate(m.expected_completion), Started: fmtDateTime(m.started_at), Completed: fmtDateTime(m.completed_at), Request: linkTo(m.request_id ? `maintenance/requests/${m.request_id}` : null, m.request_no ? `${m.request_no}, ${m.request_by}` : null), Ticket: linkTo(m.ticket_id ? `tickets/${m.ticket_id}` : null, m.ticket_no), Schedule: linkTo(m.schedule_id && can('maintenance.view', 'maintenance.manage') ? `maintenance/schedules/${m.schedule_id}` : null, m.schedule_title), 'Opened by': m.requester_name })}
+        ${facts({ Asset: linkTo(can('assets.view') ? `assets/${m.asset_id}` : null, `${m.asset_code} – ${m.asset_name}`), 'Asset status': statusBadge(m.asset_status), Category: m.category_name, Branch: m.branch_name, Technician: m.technician_name, Scheduled: `${fmtDate(m.scheduled_date)}${time}`, 'Expected completion': fmtDate(m.expected_completion), Started: fmtDateTime(m.started_at), Completed: fmtDateTime(m.completed_at), Request: linkTo(allow.request ? `maintenance/requests/${m.request_id}` : null, m.request_no ? `${m.request_no}, ${m.request_by}` : null), Ticket: linkTo(allow.ticket ? `tickets/${m.ticket_id}` : null, m.ticket_no), Schedule: linkTo(m.schedule_id && can('maintenance.view', 'maintenance.manage') ? `maintenance/schedules/${m.schedule_id}` : null, m.schedule_title), 'Opened by': m.requester_name })}
     </div></section>
 
     ${reported && isNow ? html`<section class="panel"><header class="panel-head"><h2>Completion report</h2>${statusBadge(m.status === 'completed' ? 'approved' : 'awaiting_approval')}</header>
@@ -85,8 +85,7 @@ export default function maintenanceShowPage({ allow, assignments, canUseParts, c
     </details>` : ''}
     </section>` : ''}
 
-    ${size(files) ? html`<section class="panel"><header class="panel-head"><h2>Pictures and documents</h2></header>
-    <div class="panel-body">${fileList({ files, area: 'maintenance' })}</div></section>` : ''}
+    ${filesPanel(files, 'maintenance')}
 
     ${work && m.status === 'in_progress' ? html`<form data-api="POST /maintenance/${id}/report" enctype="multipart/form-data" class="panel" data-confirm="Send this report? You cannot change it while it is being verified."><header class="panel-head"><h2>Completion report</h2></header>
         ${openChecks ? html`<div class="panel-body pb-0"><div class="alert alert-warning mb-0">${icon('exclamation-triangle')}<span>Finish the checklist first: ${openChecks} inspection(s) are open.</span></div></div>` : ''}

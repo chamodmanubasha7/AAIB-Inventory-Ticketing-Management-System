@@ -134,11 +134,10 @@ class SchedulerService extends BaseService
         return $this->db->table('scheduled_notification_logs')->selectMax('finished_at', 't')->where('source', 'scheduler')->get()->getRow()->t;
     }
 
-    /** TRUE when jobs should have run by now but did not. */
-    public function isLate(): bool
+    /** TRUE when jobs should have run by now but did not. $seen comes from lastSeen(). */
+    public function isLate(?string $seen): bool
     {
         $every = array_filter(array_map(static fn ($j) => (int) service('settings')->get($j[1]), self::JOBS));
-        $seen  = $this->lastSeen();
 
         return $every && (! $seen || strtotime($seen) < time() - 60 * max(10, 3 * min($every)));
     }

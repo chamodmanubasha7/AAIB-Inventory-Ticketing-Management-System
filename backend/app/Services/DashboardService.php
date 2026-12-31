@@ -15,13 +15,6 @@ use CodeIgniter\Database\BaseBuilder;
  */
 class DashboardService extends BaseService
 {
-    private function scoped(BaseBuilder $b, string $column): BaseBuilder
-    {
-        $scope = service('auth')->branchScope();
-
-        return $scope === null ? $b : $b->where($column, $scope);
-    }
-
     private function one(BaseBuilder $b, string $select): array
     {
         return array_map('intval', $b->select($select, false)->get()->getRowArray());
@@ -77,9 +70,9 @@ class DashboardService extends BaseService
         ];
     }
 
-    public function assetStatusChart(): array
+    /** @param array<string,int> $a counts of assets() */
+    public function assetStatusChart(array $a): array
     {
-        $a = $this->assets();
         unset($a['total']);
 
         return ['labels' => array_map('label', array_keys($a)), 'series' => ['Assets' => array_values($a)]];

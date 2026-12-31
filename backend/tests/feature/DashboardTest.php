@@ -236,4 +236,16 @@ final class DashboardTest extends AppTestCase
         $this->assertSame($before, $n());
         $this->assertStringContainsString('access_denied', $this->text('auditor', 'reports/access-activity'));
     }
+
+    public function testAuditLogLinksOnlyToPagesTheRoleMayOpen(): void
+    {
+        foreach (['user' => 'users', 'branch' => 'branches', 'supplier' => 'suppliers'] as $type => $module) {
+            db_connect()->table('audit_logs')->insert(['action' => 'link_check', 'module' => $module, 'record_type' => $type, 'record_id' => 1, 'created_at' => date('Y-m-d H:i:s')]);
+        }
+        $pages = fn (string $role) => array_column($this->data($role, 'audit-logs?action=link_check')['rows'], 'page', 'record_type');
+        $this->assertEquals(['user' => 'users/1', 'branch' => 'branches/edit/1', 'supplier' => 'suppliers/1'], $pages('super_admin'));
+        $this->assertEquals(['user' => null, 'branch' => null, 'supplier' => 'suppliers/1'], $pages('auditor'));
+        $this->assertStatusCode(403, 'auditor', 'GET', 'users/1');
+        $this->assertStatusCode(403, 'auditor', 'GET', 'branches/1/form');
+    }
 }

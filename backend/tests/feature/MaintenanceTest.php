@@ -312,4 +312,26 @@ final class MaintenanceTest extends MaintenanceTestCase
             $this->assertStringStartsWith('PK', $this->text('admin', "reports/{$key}/excel"));
         }
     }
+
+    public function testJobLinksOnlyToRecordsTheUserMayOpen(): void
+    {
+        $asset  = $this->makeAsset('TB1');
+        $ticket = $this->makeTicket(); // not assigned to the technician
+        $this->ok('admin', 'maintenance/requests', ['asset_id' => $asset, 'maintenance_type' => 'corrective', 'priority' => 'low', 'problem_description' => 'Makes a noise', 'requested_date' => date('Y-m-d')]);
+        $request = $this->id('maintenance_requests', ['asset_id' => $asset]);
+        $this->ok('admin', "maintenance/requests/{$request}/approve", ['note' => 'Agreed']);
+        $m = $this->id('maintenance_records', ['asset_id' => $asset]);
+
+        db_connect()->table('maintenance_records')->where('id', $m)->update(['ticket_id' => $ticket, 'technician_id' => $this->tech()]);
+
+        // The technician does the job, but may not open the request behind it
+        foreach (['admin', 'technician'] as $role) {
+            $allow = $this->data($role, "maintenance/{$m}")['allow'];
+            foreach (['request' => "maintenance/requests/{$request}", 'ticket' => "tickets/{$ticket}"] as $key => $path) {
+                $this->assertStatusCode($allow[$key] ? 200 : 404, $role, 'GET', $path);
+            }
+            $this->assertSame([$role === 'admin', $role === 'admin'], [$allow['request'], $allow['ticket']]);
+        }
+        $this->assertFalse($this->data('admin', 'maintenance/' . $this->job($this->makeAsset('TB1')))['allow']['request']);
+    }
 }

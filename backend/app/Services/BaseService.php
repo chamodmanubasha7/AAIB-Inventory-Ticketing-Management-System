@@ -3,10 +3,11 @@
 namespace App\Services;
 
 use App\Exceptions\BusinessException;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 use Throwable;
 
-/** Shared plumbing for services: transactions, row locks and numbering. */
+/** Shared plumbing for services: transactions, row locks, numbering, and the parts that all figures have in common. */
 abstract class BaseService
 {
     protected BaseConnection $db;
@@ -84,6 +85,35 @@ abstract class BaseService
         $n = (int) $this->db->query('SELECT LAST_INSERT_ID() AS n')->getRow()->n;
 
         return $name . '-' . str_pad((string) $n, 5, '0', STR_PAD_LEFT);
+    }
+
+    /** Limits figures to the branches the user may see. */
+    protected function scoped(BaseBuilder $b, string $column): BaseBuilder
+    {
+        $scope = service('auth')->branchScope();
+
+        return $scope === null ? $b : $b->where($column, $scope);
+    }
+
+    /**
+     * Chart data with one value for each month from $from to $to.
+     *
+     * @param array<string,array<string,int|float|string>> $series  name => month (2026-05) => value
+     * @param int|null                                     $missing value of a month without data
+     */
+    protected function byMonth(string $from, string $to, array $series, ?int $missing = 0): array
+    {
+        $labels = [];
+        $out    = array_fill_keys(array_keys($series), []);
+        for ($t = strtotime(substr($from, 0, 7) . '-01'); date('Y-m', $t) <= substr($to, 0, 7); $t = strtotime('+1 month', $t)) {
+            $labels[] = date('M Y', $t);
+            foreach ($series as $name => $values) {
+                $value        = $values[date('Y-m', $t)] ?? null;
+                $out[$name][] = $value === null ? $missing : $value + 0; // the database sends numbers as text
+            }
+        }
+
+        return ['labels' => $labels, 'series' => $out];
     }
 
     protected function now(): string

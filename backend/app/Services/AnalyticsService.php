@@ -14,13 +14,6 @@ class AnalyticsService extends BaseService
 {
     private const DAMAGED = ['damaged', 'unserviceable'];
 
-    private function scoped(BaseBuilder $b, string $column): BaseBuilder
-    {
-        $scope = service('auth')->branchScope();
-
-        return $scope === null ? $b : $b->where($column, $scope);
-    }
-
     private function during(BaseBuilder $b, string $column, array $f): BaseBuilder
     {
         return $b->where($column . ' >=', $f['from'] . ' 00:00:00')->where($column . ' <=', $f['to'] . ' 23:59:59');

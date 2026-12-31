@@ -1,4 +1,4 @@
-import { each, fileSize, html, icon, postButton } from '/assets/js/ui.js';
+import { each, fileSize, html, icon, postButton, size } from '/assets/js/ui.js';
 
 export function fileList({ area, deleteAsset, files }) {
   return html`<ul class="files">
@@ -11,3 +11,7 @@ export function fileList({ area, deleteAsset, files }) {
             </li>`; })}
     </ul>`;
 }
+
+/** Panel with the files of a record; nothing when there are none. */
+export const filesPanel = (files, area) => size(files) ? html`<section class="panel"><header class="panel-head"><h2>Pictures and documents</h2></header>
+    <div class="panel-body">${fileList({ files, area })}</div></section>` : '';

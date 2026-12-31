@@ -69,30 +69,17 @@ class TicketDashboardService extends BaseService
     {
         $count = static fn (string $column): array => array_column(model(TicketModel::class)->visible()->select("DATE_FORMAT(tickets.{$column},'%Y-%m') m, COUNT(*) n", false)
             ->where("tickets.{$column} >=", $from . ' 00:00:00')->where("tickets.{$column} <=", $to . ' 23:59:59')->groupBy('m')->findAll(), 'n', 'm');
-        $created = $count('created_at');
-        $solved  = $count('resolved_at');
-        $labels  = $in = $out = [];
-        for ($t = strtotime(substr($from, 0, 7) . '-01'); date('Y-m', $t) <= substr($to, 0, 7); $t = strtotime('+1 month', $t)) {
-            $labels[] = date('M Y', $t);
-            $in[]     = (int) ($created[date('Y-m', $t)] ?? 0);
-            $out[]    = (int) ($solved[date('Y-m', $t)] ?? 0);
-        }
 
-        return ['labels' => $labels, 'series' => ['Created' => $in, 'Resolved' => $out]];
+        return $this->byMonth($from, $to, ['Created' => $count('created_at'), 'Resolved' => $count('resolved_at')]);
     }
 
     /** Average hours from creation to resolution, by the month of the resolution. */
     public function resolutionTrend(string $from, string $to): array
     {
-        $rows   = array_column(model(TicketModel::class)->visible()->select("DATE_FORMAT(tickets.resolved_at,'%Y-%m') m, AVG(TIMESTAMPDIFF(MINUTE, tickets.created_at, tickets.resolved_at)) / 60 h", false)->where('tickets.resolved_at >=', $from . ' 00:00:00')->where('tickets.resolved_at <=', $to . ' 23:59:59')->groupBy('m')->findAll(), 'h', 'm');
-        $labels = $hours = [];
-        for ($t = strtotime(substr($from, 0, 7) . '-01'); date('Y-m', $t) <= substr($to, 0, 7); $t = strtotime('+1 month', $t)) {
-            $labels[] = date('M Y', $t);
-            // Without a resolved ticket there is no average, which is not the same as zero hours.
-            $hours[]  = isset($rows[date('Y-m', $t)]) ? round((float) $rows[date('Y-m', $t)], 1) : null;
-        }
+        $rows = array_column(model(TicketModel::class)->visible()->select("DATE_FORMAT(tickets.resolved_at,'%Y-%m') m, AVG(TIMESTAMPDIFF(MINUTE, tickets.created_at, tickets.resolved_at)) / 60 h", false)->where('tickets.resolved_at >=', $from . ' 00:00:00')->where('tickets.resolved_at <=', $to . ' 23:59:59')->groupBy('m')->findAll(), 'h', 'm');
 
-        return ['labels' => $labels, 'series' => ['Hours' => $hours]];
+        // Without a resolved ticket there is no average, which is not the same as zero hours.
+        return $this->byMonth($from, $to, ['Hours' => array_map(static fn ($h) => round((float) $h, 1), $rows)], null);
     }
 
     public function averageHours(): ?float

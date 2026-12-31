@@ -1,7 +1,7 @@
 # Functional test report
 
-**167 automated tests with 9,628 checks: 167 passed, 0 failed.** Run on 31 December 2026 in Docker (PHP 8.4.29, CodeIgniter 4.7.7,
-MySQL 8.4.13), after the division into frontend and backend. The results below were read from the test program's own result files (`backend/build/junit`), not typed in.
+**169 automated tests with 9,667 checks: 169 passed, 0 failed.** Run on 31 December 2026 in Docker (PHP 8.4.29, CodeIgniter 4.7.7,
+MySQL 8.4.13), after the cleanup described in [CLEANUP_REPORT.md](CLEANUP_REPORT.md). The results below were read from the test program's own result files (`backend/build/junit`), not typed in.
 
 Most tests send requests to the REST API, through routes, filters, controllers and services, to a MySQL database made for the test. All 257 endpoints are called; 255 of them also
 successfully. The other two were used another way: *add files to a ticket* with a real upload in Chrome (FE-05), *send a test e-mail* only up to the refusal, because there is no mail server. How to repeat it: [TESTING.md](TESTING.md).
@@ -77,6 +77,8 @@ successfully. The other two were used another way: *add files to a ticket* with 
 | AC-05 | Auditor changes something | Refused everywhere | As expected | Pass | `AccessTest::testAuditorCannotChangeAnything` |
 | AC-06 | Giving oneself a higher role | Refused | As expected | Pass | `AccessTest::testRoleAssignmentAndEscalation` |
 | AC-07 | Reports with money or personal data | Only with the permission | As expected | Pass | `ReportTest::testSensitiveReportsAreProtected` |
+| AC-08 | Links on a maintenance job | Request and ticket are linked only for people who may open them | As expected | Pass | `MaintenanceTest::testJobLinksOnlyToRecordsTheUserMayOpen` |
+| AC-09 | Links in the audit log | The Auditor gets no links to pages of the administration | As expected | Pass | `DashboardTest::testAuditLogLinksOnlyToPagesTheRoleMayOpen` |
 
 ### Sign-in and protection
 
@@ -164,9 +166,22 @@ FE-02 to FE-09 are from Chrome.
 |---|---|---|---|---|
 | LI-01 | Backup before the installation, restored into a separate database | Complete | 56 of 56 tables identical | Pass |
 | LI-02 | Checksums of all tables before and after the installation | No difference | 56 of 56 tables identical; 12 uploaded files still there | Pass |
-| LI-03 | All automated tests in the installed containers | Pass | 167 of 167 | Pass |
+| LI-03 | All automated tests in the installed containers | Pass | 169 of 169 | Pass |
 | LI-04 | All 46 menu pages as Super Admin; every one of them also as each other role | Open, or refused by the backend | As expected. The refusals are in the audit log of 31 December | Pass |
 | LI-05 | `docker compose down` and `up -d`; automatic jobs | Data unchanged, jobs run | As expected | Pass |
+
+### After the cleanup
+
+| ID | What | Expected | Actual | Result |
+|---|---|---|---|---|
+| CL-01 | 517 answers of the API, seven roles, before and after on the same data | Same figures and charts | Same, apart from the two new values `allow.request` and `allow.ticket`, the log of the sign-ins, and warnings that an automatic job wrote in between | Pass |
+| CL-02 | FE-02 to FE-09 again in Chrome | As before | 183 of 183 checks | Pass |
+| CL-03 | Pages reachable by links, seven roles | No error, no request twice | 415 page visits, none. Before the cleanup two links led to "no access" | Pass after correction |
+| CL-04 | FE-11 and FE-12 again; upload and protected download | As before | As before | Pass |
+| CL-05 | Production containers built without `pdo_mysql`: PR-02, PR-03, backup and restore test | As before | As before | Pass |
+| CL-06 | Installed system: backup restored for comparison, new image, `down` and `up -d` | Data unchanged | 56 of 56 tables identical | Pass |
+
+Not repeated: FE-01 (the former system no longer exists), FE-10 (Edge and Firefox), and the menu pages of the installed system (LI-04), because each refusal writes to the real audit log.
 
 ### Phase 7, not repeated
 
@@ -181,14 +196,14 @@ e-mail over SMTP with a local mail server; restore into a system whose volumes h
 | AccessTest | 9 | 216 | 0 |
 | ApiTest | 5 | 82 | 0 |
 | AuthTest | 14 | 68 | 0 |
-| DashboardTest | 9 | 318 | 0 |
+| DashboardTest | 10 | 326 | 0 |
 | EndpointTest | 7 | 277 | 0 |
 | InputTest | 2 | 1,686 | 0 |
 | IntegrationTest | 4 | 218 | 0 |
 | InventoryTest | 12 | 308 | 0 |
 | InventoryWorkflowTest | 17 | 474 | 0 |
 | MaintenancePlanningTest | 12 | 378 | 0 |
-| MaintenanceTest | 13 | 566 | 0 |
+| MaintenanceTest | 14 | 597 | 0 |
 | MigrationTest | 4 | 102 | 0 |
 | NotificationTest | 13 | 194 | 0 |
 | PagesAdministrationTest | 1 | 1,027 | 0 |

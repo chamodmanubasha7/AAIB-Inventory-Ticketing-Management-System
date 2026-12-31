@@ -10,7 +10,7 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \
         unzip libncurses6 libicu-dev libzip-dev libpng-dev libjpeg62-turbo-dev libwebp-dev libfreetype6-dev; \
     docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype; \
-    docker-php-ext-install -j"$(nproc)" mysqli pdo_mysql intl zip gd opcache; \
+    docker-php-ext-install -j"$(nproc)" mysqli intl zip gd opcache; \
     rm -rf /var/lib/apt/lists/*; \
     a2enmod rewrite headers; \
     a2dismod --force status autoindex

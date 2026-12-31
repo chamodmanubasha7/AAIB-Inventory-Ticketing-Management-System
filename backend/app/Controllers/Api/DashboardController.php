@@ -26,8 +26,9 @@ class DashboardController extends BaseController
             $data['org'] = $d->organisation();
         }
         if (can('assets.view')) {
-            $data += ['assets' => $d->assets(), 'attention' => $d->attention(! can('assets.manage')), 'warranties' => can('assets.manage') ? service('inventory')->warranties() : null];
-            $data['charts'][] = chart('Assets by status', 'doughnut', $d->assetStatusChart(), 'No assets registered yet.');
+            $assets = $d->assets();
+            $data += ['assets' => $assets, 'attention' => $d->attention(! can('assets.manage')), 'warranties' => can('assets.manage') ? service('inventory')->warranties() : null];
+            $data['charts'][] = chart('Assets by status', 'doughnut', $d->assetStatusChart($assets), 'No assets registered yet.');
         }
         if (can('tickets.view')) {
             $t     = service('ticketDashboard');

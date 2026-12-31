@@ -38,6 +38,7 @@ All styles, icons and scripts are stored in the project, so it also works withou
 | [docs/DATABASE.md](docs/DATABASE.md) | ER diagrams by area, main relationships, business rules |
 | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) | Every table and column, complete ER diagram |
 | [docs/TESTING.md](docs/TESTING.md) | How to run the tests, what they cover |
+| [docs/CLEANUP_REPORT.md](docs/CLEANUP_REPORT.md) | Audit and cleanup: what was removed, what stays and why, results |
 | [docs/INTEGRATION_REPORT.md](docs/INTEGRATION_REPORT.md) | Inspection of the whole project, problems found and corrected, changed files |
 | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) | Test cases with results |
 | [docs/DATABASE_INTEGRITY.md](docs/DATABASE_INTEGRITY.md), [SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md), [PERFORMANCE.md](docs/PERFORMANCE.md) | Audit reports |

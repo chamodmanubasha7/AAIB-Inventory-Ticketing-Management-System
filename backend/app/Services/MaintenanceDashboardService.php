@@ -86,22 +86,7 @@ class MaintenanceDashboardService extends BaseService
             ? ['Preventive' => $count('created_at', ['preventive', 'inspection']), 'Corrective' => $count('created_at', ['corrective', 'emergency'])]
             : ['Opened' => $count('created_at'), 'Completed' => $count('completed_at')];
 
-        return $this->months($f, $series);
-    }
-
-    /** @param array<string,array<string,int|float>> $series name => month => value */
-    private function months(array $f, array $series): array
-    {
-        $labels = [];
-        $out    = array_fill_keys(array_keys($series), []);
-        for ($t = strtotime(substr($f['from'], 0, 7) . '-01'); date('Y-m', $t) <= substr($f['to'], 0, 7); $t = strtotime('+1 month', $t)) {
-            $labels[] = date('M Y', $t);
-            foreach ($series as $name => $values) {
-                $out[$name][] = $values[date('Y-m', $t)] ?? 0;
-            }
-        }
-
-        return ['labels' => $labels, 'series' => array_map(static fn ($v) => array_map(static fn ($x) => is_string($x) ? $x + 0 : $x, $v), $out)];
+        return $this->byMonth($f['from'], $f['to'], $series);
     }
 
     private function costs(array $f): BaseBuilder
@@ -121,7 +106,7 @@ class MaintenanceDashboardService extends BaseService
     {
         $rows = array_column($this->costs($f)->select("DATE_FORMAT(x.cost_date,'%Y-%m') m, SUM(x.amount) n", false)->groupBy('m')->get()->getResultArray(), 'n', 'm');
 
-        return $this->months($f, ['Cost (' . setting('currency') . ')' => array_map('floatval', $rows)]);
+        return $this->byMonth($f['from'], $f['to'], ['Cost (' . setting('currency') . ')' => array_map('floatval', $rows)]);
     }
 
     /** Units of each spare part used in the period; returned parts are left out. */

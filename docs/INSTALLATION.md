@@ -197,7 +197,7 @@ docker compose exec backend cat writable/logs/scheduler-last-run.log
 ```
 
 With several backend containers, two runs at the same moment are harmless: a lock in the database lets only one work.
-The older command `aaib:daily` still exists and runs all jobs once.
+`php spark aaib:schedule --all` runs every job once.
 
 ### Updates
 
@@ -227,37 +227,32 @@ The last line copies the backups to another drive. Do that every day. Restoring:
 
 ## 8. Git and GitHub
 
-The repository <https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System> contains only a `README.md`. The steps below add the
-project on a new branch. Nothing on GitHub is overwritten.
+The project folder is a Git repository, connected to <https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System>. On GitHub there is only a
+`README.md` so far. The complete project is on the branch `feature/project-cleanup-optimization`, on this computer only.
 
-**1.** Install [Git](https://git-scm.com/download/win), open PowerShell in the project folder, and connect the folder:
+**1. See the state:**
 
 ```powershell
-git init -b main
-git remote add origin https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System.git
-git fetch origin
-git reset origin/main
-git switch -c complete-system
-git add .
+git status
+git log --oneline
 ```
-
-`git reset` without `--hard` changes no file. It only tells Git to continue from the version on GitHub.
 
 **2. Check that no secret is included.** The first command must show nothing. The second must show three lines.
 
 ```powershell
-git diff --cached --name-only | Select-String '(^|/)\.env$|^\.env\.production$|secrets/.*\.txt|^backend/vendor/|^backend/writable/(logs|uploads|backups|session)/.*\.(log|sql|gz|jpg|png|pdf)$'
+git ls-files | Select-String '(^|/)\.env$|^\.env\.production$|secrets/.*\.txt|^backend/vendor/|^backend/writable/(logs|uploads|backups|session)/.*\.(log|sql|gz|jpg|png|pdf)$'
 git check-ignore .env .env.production docker/secrets/db_root_password.txt
 ```
 
-**3. Save and upload:**
+**3. Upload the branch.** Nothing on GitHub is overwritten:
 
 ```powershell
-git commit -m "Complete AAIB inventory and ticketing system"
-git push -u origin complete-system
+git push -u origin feature/project-cleanup-optimization
 ```
 
 **4.** Open the repository on GitHub → *Compare & pull request* → let a teammate look at it → *Merge*.
+
+**Save later changes:** `git add .`, then `git commit -m "What was changed"`, then `git push`.
 
 Never use `git push --force`: it can delete the work of others. If a password ever reaches GitHub, change that password; deleting the file is not enough.
 Everybody can read a public repository. *Settings* → *General* → *Change visibility* makes it private.

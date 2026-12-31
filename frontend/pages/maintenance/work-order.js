@@ -1,5 +1,5 @@
-import { can, dash, facts, field, fmtDate, fmtDateTime, html, icon, label, linkTo, postButton, size, statusBadge } from '/assets/js/ui.js';
-import { fileList } from '/pages/shared/files.js';
+import { can, dash, facts, field, fmtDate, fmtDateTime, html, icon, label, linkTo, postButton, statusBadge } from '/assets/js/ui.js';
+import { filesPanel } from '/pages/shared/files.js';
 import { maintenanceTimeline } from '/pages/maintenance/timeline.js';
 
 export default function maintenanceWorkOrderPage({ allow, files, history, m, o }) {
@@ -16,8 +16,7 @@ export default function maintenanceWorkOrderPage({ allow, files, history, m, o }
     <div class="col-12"><button class="btn btn-outline-secondary">Save</button></div></form>
     </details>` : ''}
     </section>
-    ${size(files) ? html`<section class="panel"><header class="panel-head"><h2>Pictures and documents</h2></header>
-    <div class="panel-body">${fileList({ files, area: 'maintenance' })}</div></section>` : ''}
+    ${filesPanel(files, 'maintenance')}
     </div><div>
     <section class="panel"><header class="panel-head"><h2>Details</h2></header>
     <div class="panel-body">${facts({ Maintenance: linkTo(`maintenance/${o.maintenance_id}`, o.maintenance_no), Asset: linkTo(can('assets.view') ? `assets/${o.asset_id}` : null, `${o.asset_code} – ${o.asset_name}`), Location: `${o.branch_name}${o.location_name ? `, ${o.location_name}` : ''}`, Technician: o.technician_name, Scheduled: fmtDate(o.scheduled_date), 'Expected completion': fmtDate(o.expected_completion), Started: fmtDateTime(o.started_at), Completed: fmtDateTime(o.completed_at), 'Written by': o.creator_name, 'Approved by': o.approver_name ? `${o.approver_name}, ${fmtDateTime(o.approved_at)}` : 'Not yet' })}

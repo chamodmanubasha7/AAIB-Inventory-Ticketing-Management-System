@@ -32,8 +32,8 @@ State: 31 December 2026, after the division into frontend and backend ([RESTRUCT
 | Libraries for the application | `dompdf` (PDF), `phpspreadsheet` (Excel) |
 | Libraries for tests | `phpunit` |
 | Database settings | In `.env`, created by `docker\setup.ps1` |
-| Tests | 167, see [TEST_REPORT.md](TEST_REPORT.md) |
-| Version control | A GitHub repository exists with a README only; the folder is not connected yet ([INSTALLATION.md](INSTALLATION.md#8-git-and-github)) |
+| Tests | 169, see [TEST_REPORT.md](TEST_REPORT.md) |
+| Version control | Local Git repository, connected to GitHub, where only a README exists so far. Nothing was uploaded ([INSTALLATION.md](INSTALLATION.md#8-git-and-github)) |
 
 All 27 tables requested for phase 1 exist. The others are:
 

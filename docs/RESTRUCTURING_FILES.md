@@ -1,6 +1,7 @@
 # Files of the restructuring
 
 Made by comparing the project before and after 31 December 2026, file by file. Documentation, passwords, packages (`vendor`) and stored data are left out.
+Six of these files were removed later on the same day: [CLEANUP_REPORT.md](CLEANUP_REPORT.md).
 
 | | Files |
 |---|---|

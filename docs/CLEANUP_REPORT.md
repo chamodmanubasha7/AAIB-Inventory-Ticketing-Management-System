@@ -72,3 +72,108 @@ Nothing to remove, so no migration is proposed.
 - Database saved and the copy verified: all 56 tables could be restored and were identical.
 - Project files and database copy in `backups/2026-12-31-before-cleanup` (not in Git).
 - Git: the untouched state is the commit "State before the cleanup" on the branch `feature/project-cleanup-optimization`. Nothing was uploaded.
+
+# Part 2: Results
+
+All proposals of part 1 were carried out, first in a copy of the project, then in the installed system. Nothing beyond the list was removed.
+The project was already in good order, so the cleanup is small: 28 program files changed or removed, 117 lines added (34 of them tests), 243 lines removed.
+
+## 1. Files removed
+
+`frontend/assets/images/favicon.ico`, `backend/preload.php`, `backend/app/Commands/Daily.php`, `backend/app/ThirdParty/.gitkeep`, `backend/app/Filters/.gitkeep`,
+`backend/app/Language/.gitkeep`. With them the empty folders `frontend/assets/images` and `backend/app/ThirdParty` disappeared.
+
+## 2. Files retained
+
+Everything under "Must be preserved" in part 1, and all pages, endpoints, migrations, tests and documents.
+
+## 3. Duplicate code removed
+
+| What | Where it is now |
+|---|---|
+| Branch rule for figures, three copies | `BaseService::scoped()` |
+| Months of a chart, four copies | `BaseService::byMonth()` |
+| Panel with files, three copies | `filesPanel()` in `frontend/pages/shared/files.js` |
+
+## 4. Unused dependencies removed
+
+The PHP extension `pdo_mysql`. No Composer package and no library of the frontend was unused. `composer audit` had found no known security problem before the cleanup, and the packages are the same.
+
+## 5. Parts of the interface removed
+
+None; all are used. Two links that led to "no access" are now shown as plain text to people without the permission (F1, F2).
+
+## 6. Database
+
+Nothing changed: no table, column, index or record was unnecessary. No migration was needed.
+
+## 7. Docker
+
+Same services, ports, volumes and networks. The backend image is built without `pdo_mysql`; its size stays about the same.
+
+## 8. Performance
+
+| | Before | After |
+|---|---|---|
+| Queries of the main dashboard, Super Admin | 39 | 38 |
+| Notification settings | The same question to the database twice | Once |
+| Average answer of the API, 517 requests | 17 to 18 ms | 18 ms |
+| Page visits with a request sent twice | 0 of 417 | 0 of 415 |
+
+**The system is not noticeably faster**, because nothing slow was found. The page of a maintenance job now needs up to two more short queries, to decide about the links.
+Measured with little data. Figures with 50,000 tickets: [PERFORMANCE.md](PERFORMANCE.md).
+
+## 9. Security
+
+| Check | Result |
+|---|---|
+| Sign-in, sessions, CSRF, roles, branch limits, validation, audit log | Program code unchanged, except that the audit log and the maintenance jobs offer fewer links. All tests passed |
+| Every endpoint without sign-in and with each role | Refused or allowed as defined |
+| Attack texts saved and opened on 27 pages | Nothing runs |
+| Wrong file type, protected download | Refused; only with permission |
+| `.env`, program files and folders over HTTP | Not readable |
+| Passwords in Git | None |
+
+## 10. Features verified
+
+Sign-in, employees, roles, reference data, assets, stock, purchases, equipment requests, allocations, returns, transfers, tickets with assignment and rating, maintenance with request, work order,
+inspection, spare parts, cost and report, notifications, dashboards, analytics, search, all 68 reports, PDF, Excel, CSV, uploads, downloads, settings, audit log, automatic jobs, backup and restore test.
+
+## 11. Tests executed
+
+| Test | Result |
+|---|---|
+| Automated tests in the installed system | 169 of 169, with 9,667 checks. Two are new, for F1 and F2 |
+| API answers before and after, seven roles | 517 compared, no unexpected difference |
+| Real clicks in Chrome | 183 of 183 |
+| Page visits, seven roles | 415 without an error |
+| Production containers in a trial | 46 pages, exports, backup and restore test passed |
+| Installed system: new image, stop, start | 56 of 56 tables identical |
+
+Details: [TEST_REPORT.md](TEST_REPORT.md). Not repeated: Edge and Firefox, large amounts of data, sending e-mail (there is no mail server yet).
+
+## 12. Remaining issues
+
+| What | Recommendation |
+|---|---|
+| `backups/` (4.9 MB, not in Git) holds the state before the restructuring and before the cleanup | Delete when nobody needs it any more. It contains personal data |
+| Databases `aaib_test_…` in the MySQL server | Made by the tests, which make them again. They do no harm |
+| Docker image `aaib-inventory-app` | From the time with one container; not used any more. `docker image rm aaib-inventory-app` |
+| PHPUnit has a newer main version | Plan separately; only the tests use it |
+| Missing for real use | Server, domain, mail account, acceptance test by AAIB: [ACCEPTANCE.md](ACCEPTANCE.md) |
+
+### Features that could be simpler
+
+Nothing was changed here. AAIB should decide after the acceptance test, when it is clear what people really use.
+
+| Feature | Suggestion |
+|---|---|
+| 68 reports | Several differ only by a filter. Ask which are needed and combine the others |
+| Ticket workflow and response times are configurable step by step | If AAIB has one fixed process, hide the settings and keep the standard values |
+| Maintenance: request, job, work order, inspection, report, verification | For small repairs, allow a job without work order and inspection as the usual way |
+| Selection lists show every asset | From some thousand assets on, replace them with a search field |
+
+## Going back
+
+The state before the cleanup is the commit "State before the cleanup". What changed since then: `git diff --stat HEAD~2`.
+To undo the cleanup: `git revert HEAD`, then `docker compose up -d --build`. The database is not affected.

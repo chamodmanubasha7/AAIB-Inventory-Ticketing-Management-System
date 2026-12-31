@@ -1,5 +1,5 @@
-import { auth, can, facts, field, fmtDate, fmtDateTime, html, icon, label, linkTo, postButton, size, statusBadge } from '/assets/js/ui.js';
-import { fileList } from '/pages/shared/files.js';
+import { auth, can, facts, field, fmtDate, fmtDateTime, html, icon, label, linkTo, postButton, statusBadge } from '/assets/js/ui.js';
+import { filesPanel } from '/pages/shared/files.js';
 import { maintenanceTimeline } from '/pages/maintenance/timeline.js';
 import { decision } from '/pages/shared/decision.js';
 
@@ -17,8 +17,7 @@ export default function maintenanceRequestPage({ allow, files, history, r }) {
     ${r.maintenance_id ? (() => { const job = r?.technician_name ?? null; const may = can('maintenance.view', 'maintenance.manage') && auth.inScope(r.branch_id); return html`<section class="panel"><header class="panel-head"><h2>Progress</h2>${statusBadge(r.maintenance_status)}</header>
     <div class="panel-body">${facts({ Maintenance: linkTo(may ? `maintenance/${r.maintenance_id}` : null, r.maintenance_no), Technician: job, Scheduled: fmtDate(r.scheduled_date), Started: fmtDateTime(r.started_at), Completed: fmtDateTime(r.completed_at) })}
     </div></section>`; })() : ''}
-        ${size(files) ? html`<section class="panel"><header class="panel-head"><h2>Pictures and documents</h2></header>
-    <div class="panel-body">${fileList({ files, area: 'maintenance' })}</div></section>` : ''}
+        ${filesPanel(files, 'maintenance')}
         <section class="panel"><header class="panel-head"><h2>History and comments</h2></header>
     <div class="panel-body">${maintenanceTimeline({ history })}</div>
         ${allow.comment ? html`<form data-api="POST /maintenance/requests/${id}/comments" enctype="multipart/form-data" class="panel-body border-top row g-3">${field('textarea', 'comment', 'Add a comment', null, { col: 'col-12', rows: 2, maxlength: 1000 })}${field('file', 'files[]', 'Pictures or documents', null, { multiple: true, col: 'col-12', accept: '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.txt' })}

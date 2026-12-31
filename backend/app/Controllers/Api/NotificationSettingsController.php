@@ -12,7 +12,8 @@ class NotificationSettingsController extends BaseController
     {
         $view = $this->filters('view')['view'];
         $db   = db_connect();
-        $data = ['view' => $view, 'problem' => service('mailer')->problem(), 'counts' => service('mailer')->counts(), 'late' => service('scheduler')->isLate(), 'seen' => service('scheduler')->lastSeen(), 's' => $this->values()];
+        $seen = service('scheduler')->lastSeen();
+        $data = ['view' => $view, 'problem' => service('mailer')->problem(), 'counts' => service('mailer')->counts(), 'late' => service('scheduler')->isLate($seen), 'seen' => $seen, 's' => $this->values()];
         if ($view === 'templates') {
             $data['changed'] = array_column($db->table('notification_templates t')->select('t.slug, t.updated_at, u.full_name')->join('users u', 'u.id = t.updated_by', 'left')->get()->getResultArray(), null, 'slug');
         } elseif ($view === 'log') {

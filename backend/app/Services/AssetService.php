@@ -194,7 +194,7 @@ class AssetService extends BaseService
         return in_array($condition, ['damaged', 'unserviceable'], true) ? 'damaged' : 'available';
     }
 
-    /** Reminds the asset managers once per expiry date. Called by aaib:daily. */
+    /** Reminds the asset managers once per expiry date. Called by the scheduler. */
     public function sendWarrantyReminders(): int
     {
         $until = date('Y-m-d', strtotime('+' . (int) service('settings')->get('warranty_reminder_days') . ' days'));

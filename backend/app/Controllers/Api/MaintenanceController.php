@@ -12,6 +12,7 @@ use App\Models\MaintenanceExpenseModel;
 use App\Models\MaintenanceHistoryModel;
 use App\Models\MaintenanceInspectionModel;
 use App\Models\MaintenanceModel;
+use App\Models\MaintenanceRequestModel;
 use App\Models\SparePartUsageModel;
 use App\Models\TicketCategoryModel;
 use App\Models\TicketModel;
@@ -110,12 +111,15 @@ class MaintenanceController extends BaseController
         if (! $costs && ! can('stock.manage')) {
             $used = $this->without($used, 'unit_cost');
         }
-        $order = $m['work_order_id'] ? model(WorkOrderModel::class)->find($m['work_order_id']) : null;
+        $request = $m['request_id'] ? model(MaintenanceRequestModel::class)->find($m['request_id']) : null;
+        $ticket  = $m['ticket_id'] ? model(TicketModel::class)->find($m['ticket_id']) : null;
+        $order   = $m['work_order_id'] ? model(WorkOrderModel::class)->find($m['work_order_id']) : null;
 
         return $this->ok([
             'm' => ['is_late' => MaintenanceModel::isLate($m)] + ($costs ? $m : $this->without([$m], 'total_cost')[0]), 'costs' => $costs, 'next' => $svc->nextStatuses($m), 'parts' => $used,
             'expenses' => $costs ? array_map(static fn ($e) => $e + ['editable' => $spend->canEditExpense($e, $m)], model(MaintenanceExpenseModel::class)->forMaintenance($id)) : [],
-            'allow' => ['work' => $svc->canWork($m), 'accept' => $svc->canAccept($m), 'plan' => $svc->canPlan($m), 'review' => $svc->canReview($m), 'correct' => $svc->canCorrect($m), 'expense' => $spend->canAddExpense($m), 'order' => ! $order && service('workOrders')->canCreate($m)],
+            'allow' => ['work' => $svc->canWork($m), 'accept' => $svc->canAccept($m), 'plan' => $svc->canPlan($m), 'review' => $svc->canReview($m), 'correct' => $svc->canCorrect($m), 'expense' => $spend->canAddExpense($m), 'order' => ! $order && service('workOrders')->canCreate($m),
+                'request' => $request && service('maintenanceRequests')->canView($request), 'ticket' => $ticket && service('tickets')->canView($ticket)],
             'inspections' => model(MaintenanceInspectionModel::class)->search([])->where('maintenance_inspections.maintenance_id', $id)->findAll(), 'assignments' => model(MaintenanceAssignmentModel::class)->forMaintenance($id), 'history' => model(MaintenanceHistoryModel::class)->of('maintenance_id', $id),
             'files' => model(MaintenanceModel::class)->files($id, false), 'order' => $order,
             'workload' => $svc->canPlan($m) ? service('maintenanceDashboard')->workload() : [], 'canUseParts' => $parts, 'stock' => $parts ? model(SparePartUsageModel::class)->available((int) $m['branch_id']) : [],
