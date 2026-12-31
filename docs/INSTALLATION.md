@@ -227,35 +227,17 @@ The last line copies the backups to another drive. Do that every day. Restoring:
 
 ## 8. Git and GitHub
 
-The project folder is a Git repository, connected to <https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System>. On GitHub there is only a
-`README.md` so far. The complete project is on the branch `feature/project-cleanup-optimization`, on this computer only.
+The project is on <https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System>. Downloading it, branches, daily work and pull requests are described
+in [DEVELOPMENT-GUIDELINES.md](DEVELOPMENT-GUIDELINES.md).
 
-**1. See the state:**
-
-```powershell
-git status
-git log --oneline
-```
-
-**2. Check that no secret is included.** The first command must show nothing. The second must show three lines.
+**Check that no secret is included** before you push. The first command must show nothing. The second must show three lines.
 
 ```powershell
-git ls-files | Select-String '(^|/)\.env$|^\.env\.production$|secrets/.*\.txt|^backend/vendor/|^backend/writable/(logs|uploads|backups|session)/.*\.(log|sql|gz|jpg|png|pdf)$'
+git ls-files | Select-String '(^|/)\.env$|^\.env\.production$|secrets/.*\.txt|^backend/vendor/|\.(sql|gz|pem|key|pfx)$|^backend/writable/(logs|uploads|backups|session)/.*\.(log|jpg|png|pdf)$'
 git check-ignore .env .env.production docker/secrets/db_root_password.txt
 ```
 
-**3. Upload the branch.** Nothing on GitHub is overwritten:
-
-```powershell
-git push -u origin feature/project-cleanup-optimization
-```
-
-**4.** Open the repository on GitHub → *Compare & pull request* → let a teammate look at it → *Merge*.
-
-**Save later changes:** `git add .`, then `git commit -m "What was changed"`, then `git push`.
-
-Never use `git push --force`: it can delete the work of others. If a password ever reaches GitHub, change that password; deleting the file is not enough.
-Everybody can read a public repository. *Settings* → *General* → *Change visibility* makes it private.
+Everybody can read a public repository. *Settings* → *General* → *Change visibility* makes it private. If a password ever reaches GitHub, change that password; deleting the file is not enough.
 
 ## 9. Real use
 

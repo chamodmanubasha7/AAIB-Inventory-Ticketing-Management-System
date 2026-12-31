@@ -71,7 +71,7 @@ sudo ufw allow OpenSSH && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sud
 
 Docker opens its own ports past `ufw`. That is fine here, because only the proxy publishes ports.
 
-**2. Get the code** (the repository must contain the project, see [INSTALLATION.md](INSTALLATION.md#8-git-and-github)):
+**2. Get the code.** The branch `main` must contain the project, so merge `develop` first ([DEVELOPMENT-GUIDELINES.md](DEVELOPMENT-GUIDELINES.md#branches-and-pull-requests)):
 
 ```bash
 sudo mkdir -p /opt/aaib && sudo chown "$USER" /opt/aaib

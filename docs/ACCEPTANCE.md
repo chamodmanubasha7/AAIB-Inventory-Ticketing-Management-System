@@ -48,7 +48,7 @@ installed development system, **P** = in the production containers on this compu
 | Acceptance test by users, with signatures: [UAT_PLAN.md](UAT_PLAN.md) | AAIB |
 | Answer the questions in [ARCHITECTURE.md](ARCHITECTURE.md#questions-for-aaib) | AAIB |
 | Independent security test | AAIB |
-| Put the project on GitHub: [INSTALLATION.md](INSTALLATION.md#8-git-and-github) | Project team |
+| Merge the tested version into `main` on GitHub: [DEVELOPMENT-GUIDELINES.md](DEVELOPMENT-GUIDELINES.md) | Project team |
 
 ## Known limitations
 
