@@ -1,0 +1,7 @@
+* text=auto
+# These run inside Linux containers and fail with Windows line endings
+*.sh  text eol=lf
+spark text eol=lf
+*.png binary
+*.ico binary
+*.woff2 binary

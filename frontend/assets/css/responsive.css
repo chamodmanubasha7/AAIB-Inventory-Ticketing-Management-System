@@ -1,0 +1,13 @@
+/* Small screens, print and reduced motion */
+@media (max-width: 1199px) { .split { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 992px) { .menu-btn { display: none; } }
+@media (max-width: 991px) {
+  .sidebar { transform: translateX(-100%); transition: transform .22s ease; visibility: hidden; } .menu-open .sidebar { transform: none; visibility: visible; box-shadow: 0 0 40px rgba(20, 35, 61, .2); } .menu-open .backdrop { opacity: 1; visibility: visible; }
+  .main { margin-left: 0; } .topbar { padding: 0 14px; } .content { padding: 18px 14px 32px; } .footer { padding: 14px; } .user-btn > span:last-child { display: none; } .auth { grid-template-columns: 1fr; } .auth-side { display: none; }
+}
+@media (max-width: 700px) { .top-search { display: none; } .filters .form-select, .filter-search, .filter-date { flex: 1 1 45%; min-width: 0; max-width: 100%; } .filters .filter-date { flex-basis: 100%; } .filter-date span { width: 36px; } .filter-date input { flex: 1; width: 100%; min-width: 0; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .icon-btn { width: 42px; height: 42px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media print { .sidebar, .topbar, .page-actions, .filters, .pager-bar, .footer { display: none !important; } .main { margin: 0; } }
+
+@media (max-width: 760px) { .cal { display: block; } .cal-name, .cal-day.blank, .cal-day.free { display: none; } .cal-day { min-height: 0; border-left: 0; padding: 10px 14px; } .cal-week { display: inline; } .cal-key { margin-left: 0; } }
+@media (max-width: 700px) { .note-rows li { display: block; } .note-actions { padding: 0 12px 8px 20px; } }

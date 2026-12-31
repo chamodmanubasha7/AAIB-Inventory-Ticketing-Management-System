@@ -1,0 +1,127 @@
+#-------------------------
+# Operating Specific Junk Files
+#-------------------------
+
+# OS X
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# OS X Thumbnails
+._*
+
+# Windows image file caches
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Recycle Bin used on file shares
+$RECYCLE.BIN/
+
+# Windows Installer files
+*.cab
+*.msi
+*.msm
+*.msp
+
+# Windows shortcuts
+*.lnk
+
+# Linux
+*~
+
+# KDE directory preferences
+.directory
+
+# Linux trash folder which might appear on any partition or disk
+.Trash-*
+
+#-------------------------
+# Environment Files
+#-------------------------
+# These should never be under version control,
+# as it poses a security risk.
+.env
+
+#-------------------------
+# Local Configuration
+#-------------------------
+# phpenv local config
+.php-version
+
+/backend/phpunit.xml
+
+#-------------------------
+# Temporary Files
+#-------------------------
+/backend/writable/cache/*
+!/backend/writable/cache/index.html
+
+/backend/writable/logs/*
+!/backend/writable/logs/index.html
+
+/backend/writable/session/*
+!/backend/writable/session/index.html
+
+/backend/writable/uploads/*
+!/backend/writable/uploads/index.html
+
+/backend/writable/debugbar/*
+!/backend/writable/debugbar/index.html
+
+php_errors.log
+
+#-------------------------
+# Build Output
+#-------------------------
+# Test coverage
+/backend/build/
+
+#-------------------------
+# Composer
+#-------------------------
+/backend/vendor/
+
+#-------------------------
+# IDE / Development Files
+#-------------------------
+
+# Jetbrains editors (PHPStorm, etc)
+.idea/
+*.iml
+
+# NetBeans
+/nbproject/
+/nbbuild/
+/nbdist/
+/nbactions.xml
+/nb-configuration.xml
+/.nb-gradle/
+
+# Sublime Text
+*.tmlanguage.cache
+*.tmPreferences.cache
+*.stTheme.cache
+*.sublime-workspace
+*.sublime-project
+.phpintel
+
+# Visual Studio Code
+.vscode/
+
+/backend/writable/backups/*
+
+# Passwords
+.env.*
+!.env.example
+!.env.production.example
+/docker/secrets/*
+!/docker/secrets/.gitkeep
+/docker/certs/*
+!/docker/certs/.gitkeep
+
+# Database copies
+*.sql
+*.sql.gz
+*-uploads.tar.gz
+/backups/

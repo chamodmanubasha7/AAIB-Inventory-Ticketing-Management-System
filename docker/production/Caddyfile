@@ -1,0 +1,49 @@
+# HTTPS in front of the application (docker-compose.production.yml). Values come from .env.production.
+#
+# TLS_MODE  public    certificate from Let's Encrypt; needs a public domain name and the ports 80 and 443
+#           internal  certificate signed by Caddy itself; for an office network without public domain, and for tests
+#           files     your own certificate: docker/certs/site.crt and docker/certs/site.key
+(tls_public) {
+}
+(tls_internal) {
+	tls internal
+}
+(tls_files) {
+	tls /certs/site.crt /certs/site.key
+}
+
+{$SITE_ADDRESS} {
+	import tls_{$TLS_MODE}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+		-Via
+	}
+	request_body {
+		max_size 64MB
+	}
+	# Internal check only
+	@health path /api/health
+	respond @health 404
+
+	reverse_proxy frontend:80
+
+	# The application is stopped or being updated
+	handle_errors {
+		header Content-Type "text/html; charset=utf-8"
+		header Retry-After "60"
+		respond "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Not available</title><body style='font-family:Segoe UI,sans-serif;display:grid;place-content:center;min-height:90vh;text-align:center;color:#14233d'><h1>The system is not available right now</h1><p>It may be under maintenance. Please try again in a few minutes.</p></html>" {err.status_code}
+	}
+
+	log {
+		output stdout
+		format filter {
+			request>uri regexp reset-password/\w+ reset-password/hidden
+			request>headers>Referer delete
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+}

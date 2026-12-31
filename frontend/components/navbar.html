@@ -1,0 +1,15 @@
+<header class="topbar">
+    <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-controls="sidebar" aria-expanded="false"><i class="bi bi-list" aria-hidden="true"></i></button>
+    <div class="where"><strong data-text="org_name"></strong><span id="pageTitle"></span></div>
+    <form class="top-search" action="/search" role="search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" class="form-control" placeholder="Search records" aria-label="Search records" minlength="2" required></form>
+    <div data-component="notification-dropdown"></div>
+    <div class="dropdown">
+        <button class="user-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu"><span id="userAvatar" class="d-inline-flex"></span><span><b data-text="user_name"></b><small data-text="role_name"></small></span></button>
+        <div class="dropdown-menu dropdown-menu-end p-2">
+            <a class="dropdown-item rounded" href="/profile"><i class="bi bi-person" aria-hidden="true"></i> My profile</a>
+            <a class="dropdown-item rounded" href="/profile/password"><i class="bi bi-key" aria-hidden="true"></i> Change password</a>
+            <hr class="dropdown-divider">
+            <form data-api="POST /auth/logout"><button class="dropdown-item rounded"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log out</button></form>
+        </div>
+    </div>
+</header>

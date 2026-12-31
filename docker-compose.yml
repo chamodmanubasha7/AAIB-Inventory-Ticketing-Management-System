@@ -1,0 +1,128 @@
+# AAIB Inventory & Ticketing: development environment
+# Passwords and ports come from .env, which docker\setup.ps1 creates.
+#
+#   browser -> frontend (Nginx) -> /      pages, styles and scripts from frontend/
+#                               -> /api/  backend (Apache, CodeIgniter 4) -> db (MySQL)
+name: aaib-inventory
+
+# Keeps the logs of the containers small
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  # The only entrance for the browser
+  frontend:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # 127.0.0.1: reachable only from this computer
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    environment:
+      TZ: Asia/Colombo
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/headers.inc:/etc/nginx/headers.inc:ro
+    networks: [aaib]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
+  # No "ports": reachable only through the frontend
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+      target: development
+    image: aaib-inventory-backend
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Colombo
+      # Automatic reminders and e-mails; "off" when something else runs aaib:schedule
+      AAIB_SCHEDULER: ${AAIB_SCHEDULER:-on}
+      # Private networks of Docker. Nginx tells the address of the visitor, and only Nginx can reach this container.
+      AAIB_TRUSTED_PROXY: 172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
+    volumes:
+      - ./backend:/var/www/html
+      - ./.env:/var/www/html/.env:ro
+      - vendor:/var/www/html/vendor
+      - writable:/var/www/html/writable
+    networks: [aaib]
+    healthcheck:
+      # Application and database
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    logging: *logging
+    # Sri Lanka time, the same as the application
+    command: ["--default-time-zone=+05:30"]
+    environment:
+      TZ: Asia/Colombo
+      MYSQL_DATABASE: ${DB_DATABASE:-aaib_inventory_system}
+      MYSQL_USER: ${DB_USERNAME:-aaib_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Run docker\setup.ps1 first, or copy .env.example to .env and set DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets: [db_root_password]
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    networks: [aaib]
+    ports:
+      # For MySQL Workbench on this computer only. The application itself uses db:3306.
+      - "127.0.0.1:${DB_HOST_PORT:-3311}:3306"
+    healthcheck:
+      # Over TCP, because MySQL does not answer there while it is still being set up
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --host=127.0.0.1 --user=\"$$MYSQL_USER\" --execute='SELECT 1' \"$$MYSQL_DATABASE\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+      start_interval: 2s
+
+  phpmyadmin:
+    image: phpmyadmin:5.2
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PMA_PORT:-8081}:80"
+    environment:
+      TZ: Asia/Colombo
+      PMA_HOST: db
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 64M
+    networks: [aaib]
+
+networks:
+  aaib:
+
+volumes:
+  db_data:
+  vendor:
+  writable:
+
+secrets:
+  db_root_password:
+    file: ./docker/secrets/db_root_password.txt

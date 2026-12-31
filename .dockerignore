@@ -1,0 +1,26 @@
+# Never copy passwords into the image
+.env
+.env.*
+backend/.env
+!.env.example
+!.env.production.example
+docker/secrets
+docker/certs
+backups
+*.sql
+
+.git
+.github
+.idea
+.vscode
+backend/build
+backend/tests/_output
+docs
+backend/vendor
+
+backend/writable/backups/*
+backend/writable/cache/*
+backend/writable/debugbar/*
+backend/writable/logs/*
+backend/writable/session/*
+backend/writable/uploads/*

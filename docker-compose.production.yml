@@ -1,0 +1,162 @@
+# AAIB Inventory & Ticketing: production. Separate from the development environment in docker-compose.yml:
+# own project name, volumes, networks, passwords and settings file. See docs/DEPLOYMENT.md.
+#
+#   docker compose --env-file .env.production -f docker-compose.production.yml up -d --build
+name: aaib-production
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  # The only container that can be reached from outside
+  proxy:
+    <<: *common
+    image: caddy:2-alpine
+    depends_on: [frontend]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      TZ: Asia/Colombo
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env.production}
+      TLS_MODE: ${TLS_MODE:-public}
+    volumes:
+      - ./docker/production/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./docker/certs:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [front]
+
+  # Pages, and the way to the API
+  frontend:
+    <<: *common
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    image: aaib-inventory-frontend:production
+    depends_on:
+      backend:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/var/cache/nginx, /run, /tmp, /etc/nginx/visitor]
+    environment:
+      TZ: Asia/Colombo
+      # The address of the visitor comes from the proxy in front (docker/nginx/visitor-address.conf.template)
+      FRONT_SUBNET: ${FRONT_SUBNET:-172.30.7.0/24}
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx/visitor
+    networks: [front, middle]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
+  backend:
+    <<: *common
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+      target: production
+    image: aaib-inventory-backend:production
+    depends_on:
+      db:
+        condition: service_healthy
+    # The program cannot be changed from inside; only "writable" and temporary files can be written.
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp, /var/run/apache2, /var/lock/apache2]
+    environment:
+      TZ: Asia/Colombo
+      CI_ENVIRONMENT: production
+      app_baseURL: ${APP_URL:?Set APP_URL in .env.production}
+      app_forceGlobalSecureRequests: "true"
+      cookie_secure: "true"
+      AAIB_TRUSTED_PROXY: ${MIDDLE_SUBNET:-172.30.8.0/24}
+      AAIB_SCHEDULER: ${AAIB_SCHEDULER:-on}
+      database_default_hostname: db
+      database_default_port: 3306
+      database_default_DBDriver: MySQLi
+      database_default_database: ${DB_DATABASE:-aaib_inventory_system}
+      database_default_username: ${DB_USERNAME:-aaib_app}
+      database_default_password: ${DB_PASSWORD:?Set DB_PASSWORD in .env.production}
+      email_protocol: ${MAIL_PROTOCOL:-mail}
+      email_SMTPHost: ${MAIL_HOST:-}
+      email_SMTPPort: ${MAIL_PORT:-587}
+      email_SMTPCrypto: ${MAIL_ENCRYPTION-tls}
+      email_SMTPUser: ${MAIL_USERNAME:-}
+      email_SMTPPass: ${MAIL_PASSWORD:-}
+      email_fromEmail: ${MAIL_FROM:-}
+      email_fromName: ${MAIL_FROM_NAME:-AAIB Inventory}
+    volumes:
+      - writable:/var/www/html/writable
+      # Outside of Docker and outside of the project folder, on another disk if possible
+      - ${BACKUP_DIR:?Set BACKUP_DIR in .env.production}:/var/www/html/writable/backups
+    networks: [middle, back]
+    healthcheck:
+      # The header stands for the proxy; without it the answer would be a redirect to https
+      test: ["CMD-SHELL", "curl --fail --silent --header 'X-Forwarded-Proto: https' http://127.0.0.1/api/health | grep --quiet '\"ok\"'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits: { memory: "${APP_MEMORY:-2g}" }
+
+  # No "ports": the database can only be reached by the application
+  db:
+    <<: *common
+    image: mysql:8.4
+    command: ["--default-time-zone=+05:30", "--innodb-buffer-pool-size=${DB_BUFFER:-256M}"]
+    environment:
+      TZ: Asia/Colombo
+      MYSQL_DATABASE: ${DB_DATABASE:-aaib_inventory_system}
+      MYSQL_USER: ${DB_USERNAME:-aaib_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.production}
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets: [db_root_password]
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/init-production:/docker-entrypoint-initdb.d:ro
+    networks: [back]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --host=127.0.0.1 --user=\"$$MYSQL_USER\" --execute='SELECT 1' \"$$MYSQL_DATABASE\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+      start_interval: 2s
+    deploy:
+      resources:
+        limits: { memory: "${DB_MEMORY:-1g}" }
+
+networks:
+  # Fixed, because Nginx and the application only believe the forwarding headers of these networks
+  front:
+    ipam:
+      config:
+        - subnet: ${FRONT_SUBNET:-172.30.7.0/24}
+  middle:
+    ipam:
+      config:
+        - subnet: ${MIDDLE_SUBNET:-172.30.8.0/24}
+  # No way to the internet
+  back:
+    internal: true
+
+volumes:
+  db_data:
+  writable:
+  caddy_data:
+  caddy_config:
+
+secrets:
+  db_root_password:
+    file: ${DB_ROOT_PASSWORD_FILE:-./docker/secrets/db_root_password_production.txt}
