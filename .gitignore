@@ -69,7 +69,7 @@ $RECYCLE.BIN/
 /backend/writable/debugbar/*
 !/backend/writable/debugbar/index.html
 
-php_errors.log
+*.log
 
 #-------------------------
 # Build Output
@@ -118,6 +118,10 @@ php_errors.log
 /docker/secrets/*
 !/docker/secrets/.gitkeep
 /docker/certs/*
+*.pem
+*.key
+*.p12
+*.pfx
 !/docker/certs/.gitkeep
 
 # Database copies
