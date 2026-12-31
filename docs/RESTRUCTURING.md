@@ -37,7 +37,7 @@ Docker volumes. Answers: comparison of every page with the former system, tests 
 |---|---|
 | Employees | Nothing to learn: same address, same pages, same rights. Lists and pages change without loading the whole page. Everybody signs in once again |
 | Administrators | Service `app` is now `frontend` and `backend`: commands are `docker compose exec backend …`. `.env`, passwords, database and uploads stay |
-| Developers | [ARCHITECTURE.md](ARCHITECTURE.md) (layers, folders), [API.md](API.md) (every endpoint) |
+| Developers | [ARCHITECTURE.md](ARCHITECTURE.md) (layers, folders), [API-CONTRACT.md](API-CONTRACT.md) (every endpoint) |
 
 ## 4. Decisions
 

@@ -24,7 +24,7 @@ State: 31 December 2026, after the division into frontend and backend ([RESTRUCT
 | Services | 29 files, with the business rules |
 | Models | 40 files, for searches and lists |
 | Views | 7 PHP files, only for what the server itself writes: PDF, e-mail, command-line errors |
-| Endpoints | 257, in one file, `backend/app/Config/Routes.php`; everything except sign-in, password reset, logo and health check needs a signed-in user. List: [API.md](API.md) |
+| Endpoints | 257, in one file, `backend/app/Config/Routes.php`; everything except sign-in, password reset, logo and health check needs a signed-in user. List: [API-CONTRACT.md](API-CONTRACT.md) |
 | Migrations | 11, creating 55 tables |
 | Seeders | `InitialSeeder` (needed data), `SuperAdminSeeder` (first administrator), `DemoSeeder` (test accounts, refuses production) |
 | Environment | Docker Compose: `frontend`, `backend`, `db`, `phpmyadmin`. Production: `proxy`, `frontend`, `backend`, `db`, see [DEPLOYMENT.md](DEPLOYMENT.md) |
@@ -33,7 +33,7 @@ State: 31 December 2026, after the division into frontend and backend ([RESTRUCT
 | Libraries for tests | `phpunit` |
 | Database settings | In `.env`, created by `docker\setup.ps1` |
 | Tests | 169, see [TEST_REPORT.md](TEST_REPORT.md) |
-| Version control | Local Git repository, connected to GitHub, where only a README exists so far. Nothing was uploaded ([INSTALLATION.md](INSTALLATION.md#8-git-and-github)) |
+| Version control | GitHub, with the branches `main`, `develop`, `feature/backend-development` and `feature/frontend-design`: [DEVELOPMENT-GUIDELINES.md](DEVELOPMENT-GUIDELINES.md) |
 
 All 27 tables requested for phase 1 exist. The others are:
 
@@ -315,7 +315,7 @@ frontend/                        Served by Nginx. No PHP, no passwords
     └── libraries/               Bootstrap, Chart.js, Inter (stored here, no internet needed)
 backend/                         CodeIgniter 4, answers only with JSON and files
 ├── app/
-│   ├── Commands/                CreateAdmin, Schedule, Daily, Backup, RestoreTest, Restore
+│   ├── Commands/                CreateAdmin, Schedule, Backup, RestoreTest, Restore
 │   ├── Config/                  Routes, Filters, Services, Validation, Aaib (statuses, upload limits)
 │   ├── Controllers/Api/         One controller for each kind of record; BaseController, MasterController
 │   ├── Database/                Migrations, Seeds
@@ -398,7 +398,7 @@ Suggested order: answer the questions in section 8 → trial in one branch → a
 
 | Risk | Effect | Recommendation |
 |---|---|---|
-| Not connected to GitHub | A mistake in the code cannot be undone | Follow INSTALLATION, section 8, before the next change |
+| Two developers change the same project | Work gets lost or no longer fits together | Own folders and branches, pull requests: [DEVELOPMENT-GUIDELINES.md](DEVELOPMENT-GUIDELINES.md) |
 | Project is inside OneDrive | Files can be locked; `.env` is copied to the cloud | Move it, for example to `C:\aaib` |
 | Audit log is protected only by the application | Someone with the database password can change it | Limit database access; later use a MySQL account that may only add audit rows |
 | Some rules are checked only by the application, for example one open transfer for each asset, or the location belonging to the branch | Direct SQL changes can break them | Never change data by SQL |

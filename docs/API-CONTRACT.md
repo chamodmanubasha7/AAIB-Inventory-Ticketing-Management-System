@@ -1,17 +1,36 @@
-# REST API
+# API contract between frontend and backend
 
-257 endpoints. For people who develop the frontend or connect another program. This list was generated from the routes, the validation
-rules and the answers recorded while the automated tests ran, on 31 December 2026. The source is `backend/app/Config/Routes.php`; the current list:
+For the two developers. It says exactly what the frontend may send and what the backend answers, for all 257 endpoints. **Do not invent an address or a field:** if something is
+missing here, ask for it first (see [Changing the contract](#changing-the-contract)).
+
+All endpoints below **exist and are tested**. [Planned endpoints](#planned-endpoints) are listed apart. The descriptions were generated from the routes, the validation rules and the answers recorded
+while the automated tests ran; the examples were recorded on 31 December 2026 in a new installation with the test accounts. The source is `backend/app/Config/Routes.php`; the current list:
 
 ```powershell
 docker compose exec backend php spark routes
 ```
 
+## Planned endpoints
+
+None at the moment. A planned endpoint is entered here until it is on the branch `develop`:
+
+| Status | Method and address | Purpose | Request | Answer | Asked by |
+|---|---|---|---|---|---|
+| – | – | – | – | – | – |
+
+## Changing the contract
+
+1. Write the wish into the table above, with an example of request and answer, and open a pull request to `develop`. Both developers agree there.
+2. The backend developer builds the endpoint with a test, moves the entry to its section, and merges.
+3. The frontend developer uses it after that.
+
+Adding a field does not break anything. **Renaming or removing** a field, or making a field required, breaks the pages: change both sides at the same time and test together.
+
 ## Basics
 
 | | |
 |---|---|
-| Address | `/api` on the same address as the pages, for example `http://localhost:8080/api/assets` |
+| Base address | `/api`, on the same address as the pages, for example `http://localhost:8080/api/assets`. It is set once, as `API_BASE_URL` in `frontend/assets/js/api.js` |
 | Body | JSON (`Content-Type: application/json`), or `multipart/form-data` when files are sent |
 | Answer | JSON, except for files |
 | Sign-in | Session cookie `aaib_session` (HttpOnly, SameSite=Lax, in production also Secure). There are no keys or tokens to store |
@@ -91,6 +110,11 @@ Query: `q` (search), `sort`, `dir` (`asc`, `desc`), `page`, and the filters name
 Pictures JPG, PNG, WebP up to 5 MB; documents PDF, Word, Excel, TXT up to 10 MB. Name, size and real content are checked. Files get a random name outside the web folder and
 can only be read through `/api/files/…`, which checks the permission for the record they belong to.
 
+### Reading the examples
+
+Each section starts with real examples to open. Lists in them are shortened to one entry (simple values to three), except `lists` in the answer of the sign-in, which holds every status and choice. The CSRF token is replaced. Numbers sent as text are accepted. **Errors that every
+endpoint can return** (401, 403, 404, 500 …) are in the table above and not repeated each time.
+
 ## Contents
 
 - [Sign-in and account](#sign-in-and-account) (9)
@@ -115,7 +139,6 @@ can only be read through `/api/files/…`, which checks the permission for the r
 - [Audit log and settings](#audit-log-and-settings) (3)
 - [Files](#files) (5)
 
-
 ## Sign-in and account
 
 | Method | Address | Permission |
@@ -130,11 +153,138 @@ can only be read through `/api/files/…`, which checks the permission for the r
 | GET | `/api/profile` | signed in |
 | PUT | `/api/profile` | signed in |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`GET /api/app` as nobody signed in, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "settings": {
+      "org_name": "Agriculture and Agrarian Insurance Board", "org_short_name": "AAIB", "system_name": "AAIB Inventory & Ticketing Management System",
+      "logo_file": ""
+    },
+    "signedIn": false, "rememberDays": 30, "csrf": "9f2c…"
+  }
+}
+```
+
+`POST /api/auth/login` as nobody signed in, status **401**
+
+Request:
+
+```json
+{ "email": "admin@aaib.test", "password": "wrong password" }
+```
+
+Answer:
+
+```json
+{ "success": false, "message": "The e-mail or password is not correct, or the account is inactive.", "data": null }
+```
+
+`POST /api/auth/login` as nobody signed in, status **200**
+
+Request:
+
+```json
+{ "email": "staff@aaib.test", "password": "your password", "remember": "1" }
+```
+
+Answer:
+
+```json
+{
+  "success": true, "message": "You are signed in.",
+  "data": {
+    "user": {
+      "id": 5, "employee_no": "T-005", "full_name": "Test Employee", "email": "staff@aaib.test", "phone": null, "role_id": 5, "branch_id": 2,
+      "department_id": 1, "job_position": "Management Assistant", "status": "active", "profile_image": null, "must_change_password": 0,
+      "last_login_at": "2026-12-31 10:17:16", "created_at": "2026-12-31 10:17:15", "updated_at": "2026-12-31 10:17:15", "role_slug": "staff",
+      "role_name": "Staff", "branch_name": "Test Branch", "department_name": "Administration"
+    },
+    "permissions": [ "assets.catalogue", "maintenance.request", "requests.create" ],
+    "branchScope": 2, "scopeName": "Test Branch", "unread": 0,
+    "settings": {
+      "org_name": "Agriculture and Agrarian Insurance Board", "org_short_name": "AAIB", "system_name": "AAIB Inventory & Ticketing Management System",
+      "currency": "LKR", "ticket_feedback_scale": "5", "ticket_reopen_days": "14", "maintenance_reminder_days": "7", "maintenance_job_limit": "5"
+    },
+    "lists": {
+      "assetConditions": [ "excellent", "good", "fair", "damaged", "unserviceable" ],
+      "assetStatuses": [ "available", "allocated", "under_maintenance", "damaged", "lost", "disposed" ],
+      "manualAssetStatuses": [ "available", "damaged", "lost" ],
+      "requestStatuses": [ "submitted", "under_review", "approved", "rejected", "issued", "cancelled" ],
+      "requestOpen": [ "submitted", "under_review", "approved" ],
+      "requestUndecided": [ "submitted", "under_review" ],
+      "returnStatuses": [ "pending", "further_inspection", "approved", "rejected" ],
+      "returnOpen": [ "pending", "further_inspection" ],
+      "transferStatuses": [ "requested", "under_review", "approved", "dispatched", "received", "rejected", "cancelled" ],
+      "transferOpen": [ "requested", "under_review", "approved", "dispatched" ],
+      "stockTypes": [ "receive", "issue", "adjust_in", "adjust_out", "transfer_out", "transfer_in" ],
+      "stockStatuses": [ "pending", "approved", "rejected" ],
+      "purchaseStatuses": [ "ordered", "partially_received", "received", "cancelled" ],
+      "ticketPriorities": [ "low", "medium", "high", "critical" ],
+      "ticketStatuses": [ "submitted", "under_review", "assigned", "in_progress", "pending", "resolved", "closed", "rejected", "reopened" ],
+      "ticketWaiting": { "information": "Information from the requester", "approval": "Approval", "spare_parts": "Spare parts", "other": "Something else" },
+      "ticketOpen": [ "submitted", "under_review", "assigned", "in_progress", "pending", "reopened" ],
+      "maintenanceTypes": [ "preventive", "corrective", "emergency", "inspection" ],
+      "maintenanceStatuses": [ "requested", "scheduled", "in_progress", "pending", "on_hold", "awaiting_approval", "completed", "cancelled" ],
+      "maintenanceOpen": [ "requested", "scheduled", "in_progress", "pending", "on_hold", "awaiting_approval" ],
+      "maintenanceStarted": [ "in_progress", "pending", "on_hold", "awaiting_approval" ],
+      "maintenanceResults": [ "repaired", "serviced", "no_fault_found", "not_repairable" ],
+      "maintenanceRequestStatuses": [ "submitted", "under_review", "approved", "rejected", "scheduled", "in_progress", "completed", "cancelled" ],
+      "maintenanceRequestOpen": [ "submitted", "under_review", "approved", "scheduled", "in_progress" ],
+      "workOrderStatuses": [ "created", "approved", "assigned", "in_progress", "on_hold", "completed", "cancelled" ],
+      "scheduleStatuses": [ "active", "paused", "completed", "cancelled" ],
+      "recurrences": {
+        "once": "Once", "daily": "Daily", "weekly": "Weekly", "monthly": "Monthly", "quarterly": "Quarterly", "half_yearly": "Half-yearly",
+        "yearly": "Yearly", "custom": "Custom number of days"
+      },
+      "inspectionOutcomes": [ "pass", "fail", "requires_attention", "not_applicable" ],
+      "expenseCategories": {
+        "spare_parts": "Spare parts bought directly", "labour": "Labour", "external_service": "External service charges", "transport": "Transport",
+        "other": "Other"
+      },
+      "notificationCategories": {
+        "inventory": [ "Inventory", "box-seam" ], "tickets": [ "Tickets", "ticket-detailed" ], "maintenance": [ "Maintenance", "tools" ],
+        "account": [ "Account", "person-badge" ], "system": [ "System", "megaphone" ]
+      },
+      "emailTemplates": [], "emailPlaceholders": [], "jobs": [], "jobIntervals": [],
+      "ticketEvents": {
+        "status": "Status", "assignment": "Assignment", "priority": "Priority", "due_date": "Due date", "feedback": "Feedback",
+        "maintenance": "Maintenance"
+      },
+      "assetActivities": {
+        "created": [ "created" ], "updated": [ "updated", "file" ], "allocation": [ "allocated" ], "return": [ "return", "returned" ],
+        "transfer": [ "transfer" ], "maintenance": [ "maintenance" ], "ticket": [ "ticket" ], "status_change": [ "status", "activated", "deactivated" ],
+        "disposal": [ "disposed" ]
+      },
+      "newTicketDays": 7, "noteAlways": [ "rejected", "reopened", "resolved" ],
+      "maintenanceTitles": {
+        "": "Maintenance records", "upcoming": "Upcoming maintenance", "overdue": "Overdue maintenance", "reports": "Completion reports",
+        "mine": "My maintenance jobs"
+      },
+      "inboundStock": [ "receive", "adjust_in", "transfer_in" ]
+    },
+    "csrf": "9f2c…", "timezone": "Asia/Colombo"
+  }
+}
+```
+
+`GET /api/assets` as nobody signed in, status **401**
+
+```json
+{ "success": false, "message": "Please sign in to continue.", "data": null, "code": "signed_out" }
+```
+
+</details>
+
 ### GET /api/auth/reset-password/{code}
 
 One entry.
 
-- **Permission:** public
+- **Sign-in:** not needed
 - **Answer:** 200, `data`: `valid`
 - **Errors:** 410 “This link is invalid or has expired. Request a new one.”
 
@@ -142,14 +292,14 @@ One entry.
 
 The signed-in user with permissions, lists and settings.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200, `data`: `user` (id, employee_no, full_name, email, phone, role_id, branch_id, department_id, job_position, status, profile_image, must_change_password, last_login_at, created_at, …), `permissions[]`, `branchScope`, `scopeName`, `unread`, `settings` (org_name, org_short_name, system_name, currency, ticket_feedback_scale, ticket_reopen_days, maintenance_reminder_days, maintenance_job_limit), `lists` (assetConditions, assetStatuses, manualAssetStatuses, requestStatuses, requestOpen, requestUndecided, returnStatuses, returnOpen, transferStatuses, transferOpen, stockTypes, stockStatuses, purchaseStatuses, ticketPriorities, …), `csrf`, `timezone`
 
 ### POST /api/auth/login
 
 Message on success: “You are signed in.”
 
-- **Permission:** public
+- **Sign-in:** not needed
 - **Body:**
 
 | Field | Required | Meaning |
@@ -165,7 +315,7 @@ Message on success: “You are signed in.”
 
 Message on success: “If the address belongs to an active account, a reset link was sent. It is valid for one hour.”
 
-- **Permission:** public
+- **Sign-in:** not needed
 - **Body:**
 
 | Field | Required | Meaning |
@@ -179,7 +329,7 @@ Message on success: “If the address belongs to an active account, a reset link
 
 Message on success: “Your password was changed. Sign in with the new one.”
 
-- **Permission:** public
+- **Sign-in:** not needed
 - **Body:**
 
 | Field | Required | Meaning |
@@ -195,14 +345,14 @@ Message on success: “Your password was changed. Sign in with the new one.”
 
 Message on success: “You are signed out.”
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200, `data`: `redirect`
 
 ### POST /api/auth/change-password
 
 Message on success: “Your password was changed. Other sessions were signed out.”
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Body:**
 
 | Field | Required | Meaning |
@@ -218,14 +368,14 @@ Message on success: “Your password was changed. Other sessions were signed out
 
 Data of the page.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200, `data`: `user` (id, employee_no, full_name, email, phone, role_id, branch_id, department_id, job_position, status, profile_image, must_change_password, last_login_at, created_at, …)
 
 ### PUT /api/profile
 
 Message on success: “Your profile was saved.”
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Body:**
 
 | Field | Required | Meaning |
@@ -247,14 +397,14 @@ Message on success: “Your profile was saved.”
 
 Names, logo and CSRF token; the first request of every page.
 
-- **Permission:** public
+- **Sign-in:** not needed
 - **Answer:** 200, `data`: `settings` (org_name, org_short_name, system_name, logo_file), `signedIn`, `rememberDays`, `csrf`
 
 ### GET /api/health
 
 Do application and database answer?
 
-- **Permission:** public
+- **Sign-in:** not needed
 - **Answer:** 200, `data`: `status`
 
 ## Dashboards and search
@@ -268,11 +418,89 @@ Do application and database answer?
 | GET | `/api/dashboard/maintenance` | `maintenance.view` or `maintenance.manage` or `maintenance.work` |
 | GET | `/api/search` | signed in |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`GET /api/dashboard/inventory` as Inventory Officer, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": {
+      "from": "2026-07-01", "to": "2026-12-31", "branch_id": "", "q": "", "sort": "", "dir": "", "branches": [ {"id": 1, "name": "Head Office"} ],
+      "scope_name": "all branches"
+    },
+    "assets": { "registered": 5, "available": 3, "allocated": 1, "under_maintenance": 1, "damaged": 0, "lost": 0, "disposed": 0, "inactive": 0 },
+    "charts": [
+      {
+        "title": "Assets by category", "type": "hbar", "labels": [ "Computer Equipment" ], "series": [ {"name": "Assets", "values": [5]} ],
+        "empty": "No assets registered yet.", "basis": "", "note": ""
+      }
+    ],
+    "warranties": [],
+    "stock": { "units": 20, "low": 0, "out": 0, "received": 20, "issued": 0, "items": 1, "waiting": 0 },
+    "low": [],
+    "movements": {
+      "title": "Monthly stock movements", "type": "line", "labels": [ "Jul 2026", "Aug 2026", "Sep 2026" ],
+      "series": [ {"name": "Received", "values": [0, 0, 0]} ],
+      "empty": "No stock movements in this period.", "basis": "", "note": ""
+    },
+    "lowChart": null,
+    "transactions": [
+      {
+        "id": 1, "transaction_no": "STK-2026-00001", "stock_item_id": 1, "branch_id": 1, "type": "receive", "quantity": "20", "previous_quantity": 0,
+        "updated_quantity": "20", "unit_cost": "1500.00", "supplier_id": 1, "delivery_id": null, "transfer_id": null, "issued_to": null,
+        "department_id": null, "reference_no": null, "invoice_no": null, "movement_date": "2026-12-31", "reason": "Delivery", "status": "approved",
+        "created_by": "3", "reviewed_by": null, "reviewed_at": null, "review_note": null, "transaction_date": "2026-12-31 10:17:19",
+        "item_name": "Printer paper A4", "item_code": "ITM-00001", "unit": "box", "branch_name": "Head Office", "user_name": "Test Inventory Officer",
+        "reviewer_name": null, "issued_name": null, "department_name": null, "supplier_name": "Example Supplier", "delivery_no": null,
+        "purchase_id": null, "transfer_no": null
+      }
+    ],
+    "pendingRequests": 0,
+    "allocations": [
+      {
+        "id": 1, "allocation_no": "ALC-2026-00001", "asset_id": 3, "stock_item_id": null, "quantity": "1", "stock_transaction_id": null, "user_id": 5,
+        "branch_id": 2, "department_id": null, "request_id": null, "issued_by": "3", "issued_at": "2026-12-31 10:17:19",
+        "expected_return": "2027-01-30", "condition_out": "good", "notes": "With charger", "status": "active", "returned_at": null,
+        "active_asset_id": 3, "asset_code": "AAIB-COM-00003", "asset_name": "Laptop 3", "asset_status": "allocated", "unit": null,
+        "transaction_no": null, "user_name": "Test Employee", "employee_no": "T-005", "branch_name": "Test Branch",
+        "issuer_name": "Test Inventory Officer", "request_no": null, "department_name": "Administration", "for_department": null
+      }
+    ]
+  }
+}
+```
+
+`GET /api/search?q=laptop` as Staff, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": { "type": "", "q": "laptop", "sort": "", "dir": "" },
+    "types": { "assets": "Available equipment", "tickets": "Tickets", "maintenance-requests": "Maintenance requests", "requests": "Equipment requests" },
+    "groups": {
+      "assets": {
+        "heading": "Available equipment", "list": "catalogue", "more": false,
+        "rows": [ {"url": "requests/create?asset=2", "code": "AAIB-COM-00002", "name": "Laptop 2", "status": "good"} ]
+      },
+      "requests": {
+        "heading": "Equipment requests", "list": "requests", "more": false,
+        "rows": [ {"url": "requests/1", "code": "REQ-2026-00001", "name": "Test Employee", "status": "approved"} ]
+      }
+    }
+  }
+}
+```
+
+</details>
+
 ### GET /api/analytics
 
 Data of the page.
 
-- **Permission:** `reports.inventory` or `reports.tickets` or `reports.maintenance`
+- **Sign-in:** needed. **Permission:** `reports.inventory` or `reports.tickets` or `reports.maintenance`
 - **Query:** `from`, `to`, `branch_id`, `view`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `f` (filters used), `tabs` (inventory, tickets, maintenance), `cards[]` (label, value, icon, path, tone), `charts[]` (title, type, labels, series, empty, basis, note), `tables[]`
 
@@ -280,7 +508,7 @@ Data of the page.
 
 Data of the page.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Query:** `from`, `to`, `branch_id`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `f` (filters used), `charts[]` (title, type, labels, series, empty, basis, note), `unread` (inventory, tickets, maintenance, account, system), `oversight`, `mine` (allocated, requests, tickets, resolved), `myRequests[]`, `myTickets[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `myActivity[]` (action, description, created_at), `myAssets[]` (id, allocation_no, asset_id, stock_item_id, quantity, stock_transaction_id, user_id, branch_id, department_id, request_id, issued_by, issued_at, expected_return, condition_out, …), `notes[]` (id, user_id, type, category, title, message, link, event_key, email_status, email_attempts, email_next_at, read_at, archived_at, created_at), `myMaintenance[]` (id, request_no, asset_id, branch_id, department_id, ticket_id, inspection_id, requester_id, maintenance_type, priority, problem_description, requested_date, status, reviewed_by, …), `assets` (total, available, allocated, under_maintenance, damaged, lost), `attention[]`, `warranties[]`, `stock` (units, low, out, received, issued, items, waiting), `low[]` (id, stock_item_id, branch_id, quantity, min_quantity, updated_at, low_notified_at, name, item_code, unit, branch_name), `transactions[]` (id, transaction_no, stock_item_id, branch_id, type, quantity, previous_quantity, updated_quantity, unit_cost, supplier_id, delivery_id, transfer_id, issued_to, department_id, …), `pendingRequests`, `pendingReturns`, `openRequests[]`, `allocations[]` (id, allocation_no, asset_id, stock_item_id, quantity, stock_transaction_id, user_id, branch_id, department_id, request_id, issued_by, issued_at, expected_return, condition_out, …), `maintenance` (total, overdue, upcoming, requested, scheduled, in_progress, pending, on_hold, awaiting_approval, completed, cancelled, type_preventive, type_corrective, type_emergency, …), `upcoming[]` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …), `cost`, `org` (users, active, branches, departments), `tickets` (total, new, critical, overdue, unassigned, submitted, under_review, assigned, in_progress, pending, resolved, closed, rejected, reopened), `hours`, `criticalTickets[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `recentTickets[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `activity[]` (id, user_id, action, module, record_type, record_id, description, old_values, new_values, ip_address, created_at, full_name, employee_no), `tech` (assigned, critical, in_progress, m_pending, m_upcoming, m_progress, m_completed, resolved, hours, m_overdue), `techTickets[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `techJobs[]` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …), `assetHistory[]` (id, asset_id, event, description, reference_no, reference_link, user_id, created_at, asset_code, asset_name, full_name), `returns[]`, `ticketHistory[]` (id, ticket_id, user_id, event, from_status, to_status, note, created_at, full_name, ticket_no, subject), `maintenanceHistory[]` (id, maintenance_id, request_id, schedule_id, user_id, event, from_status, to_status, note, details, created_at, maintenance_no, full_name)
 
@@ -288,7 +516,7 @@ Data of the page.
 
 Data of the page.
 
-- **Permission:** `assets.view` or `stock.view`
+- **Sign-in:** needed. **Permission:** `assets.view` or `stock.view`
 - **Query:** `from`, `to`, `branch_id`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `f` (filters used), `assets` (registered, available, allocated, under_maintenance, damaged, lost, disposed, inactive), `charts[]` (title, type, labels, series, empty, basis, note), `warranties[]` (id, asset_code, name, warranty_expiry, branch_name), `stock` (units, low, out, received, issued, items, waiting), `low[]` (id, stock_item_id, branch_id, quantity, min_quantity, updated_at, low_notified_at, name, item_code, unit, branch_name), `movements` (title, type, labels, series, empty, basis, note), `lowChart` (title, type, labels, series, empty, basis, note), `transactions[]` (id, transaction_no, stock_item_id, branch_id, type, quantity, previous_quantity, updated_quantity, unit_cost, supplier_id, delivery_id, transfer_id, issued_to, department_id, …), `pendingRequests`, `allocations[]` (id, allocation_no, asset_id, stock_item_id, quantity, stock_transaction_id, user_id, branch_id, department_id, request_id, issued_by, issued_at, expected_return, condition_out, …)
 
@@ -296,7 +524,7 @@ Data of the page.
 
 Data of the page.
 
-- **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
+- **Sign-in:** needed. **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
 - **Query:** `from`, `to`, `branch_id`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `f` (filters used), `n` (total, new, critical, overdue, unassigned, submitted, under_review, assigned, in_progress, pending, resolved, closed, rejected, reopened), `recent[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `updated[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `oversee`, `charts[]` (title, type, labels, series, empty, basis, note), `monthly[]` (title, type, labels, series, empty, basis, note), `critical[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `overdue[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `unassigned[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `workload` (title, type, labels, series, empty, basis, note), `assigned[]`
 
@@ -304,7 +532,7 @@ Data of the page.
 
 Data of the page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Query:** `from`, `to`, `branch_id`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `f` (filters used), `n` (total, overdue, upcoming, requested, scheduled, in_progress, pending, on_hold, awaiting_approval, completed, cancelled, type_preventive, type_corrective, type_emergency, …), `charts[]` (title, type, labels, series, empty, basis, note), `oversee`, `cost`, `branches[]` (id, name), `lists` (upcoming, overdue, critical, mine, assigned), `recent[]` (id, maintenance_id, request_id, schedule_id, user_id, event, from_status, to_status, note, details, created_at, maintenance_no, full_name), `attention[]`
 
@@ -312,7 +540,7 @@ Data of the page.
 
 Data of the page.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Query:** `type`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `f` (filters used), `types` (assets, tickets, maintenance, work-orders, maintenance-requests, requests, transfers, stock, employees, branches, departments, suppliers), `groups` (assets, maintenance, work-orders, maintenance-requests)
 
@@ -330,11 +558,64 @@ Data of the page.
 | PUT | `/api/users/{id}` | `users.manage` |
 | DELETE | `/api/users/{id}` | `users.manage` |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`GET /api/users?q=employee` as Super Admin, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": { "branch_id": "", "department_id": "", "role_id": "", "status": "", "q": "employee", "sort": "", "dir": "" },
+    "roles": [ {"id": 1, "name": "Super Admin"} ], "branches": [ {"id": 1, "name": "Head Office"} ],
+    "departments": [ {"id": 1, "name": "Administration"} ],
+    "rows": [
+      {
+        "id": 5, "employee_no": "T-005", "full_name": "Test Employee", "email": "staff@aaib.test", "phone": null, "role_id": 5, "branch_id": 2,
+        "department_id": 1, "job_position": "Management Assistant", "status": "active", "profile_image": null, "last_login_at": "2026-12-31 10:17:16",
+        "created_at": "2026-12-31 10:17:15", "updated_at": "2026-12-31 10:17:15", "role_name": "Staff", "role_slug": "staff", "is_privileged": 0,
+        "branch_name": "Test Branch", "department_name": "Administration"
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 1 },
+    "total": 1
+  }
+}
+```
+
+`POST /api/users` as Super Admin, status **201**
+
+Request:
+
+```json
+{
+  "employee_no": "E-101", "full_name": "Example Employee", "email": "employee@example.lk", "role_id": "7", "branch_id": "1", "status": "active",
+  "password": "Example-Pass-1"
+}
+```
+
+Answer:
+
+```json
+{
+  "success": true, "message": "Employee account created. The temporary password must be changed at the first login.",
+  "data": { "id": 8, "redirect": "/users/8" }
+}
+```
+
+`GET /api/users` as Staff, status **403**
+
+```json
+{ "success": false, "message": "You do not have permission to do this.", "data": null, "code": "forbidden" }
+```
+
+</details>
+
 ### GET /api/users
 
 List, page by page.
 
-- **Permission:** `users.view` or `users.manage`
+- **Sign-in:** needed. **Permission:** `users.view` or `users.manage`
 - **Query:** `branch_id`, `department_id`, `role_id`, `status`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `roles[]` (id, name), `branches[]` (id, name), `departments[]` (id, name), `rows[]` (id, employee_no, full_name, email, phone, role_id, branch_id, department_id, job_position, status, profile_image, last_login_at, created_at, updated_at, …), `pager`, `total`
 
@@ -342,7 +623,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `users.view` or `users.manage`
+- **Sign-in:** needed. **Permission:** `users.view` or `users.manage`
 - **Answer:** 200, `data`: `user` (id, employee_no, full_name, email, phone, role_id, branch_id, department_id, job_position, status, profile_image, last_login_at, created_at, updated_at, …), `mayChange`, `allocations[]` (id, allocation_no, asset_id, stock_item_id, quantity, stock_transaction_id, user_id, branch_id, department_id, request_id, issued_by, issued_at, expected_return, condition_out, …), `activity[]` (id, user_id, action, module, record_type, record_id, description, old_values, new_values, ip_address, created_at)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -350,14 +631,14 @@ One record.
 
 Choices for an empty form.
 
-- **Permission:** `users.manage`
+- **Sign-in:** needed. **Permission:** `users.manage`
 - **Answer:** 200, `data`: `user`, `roles[]` (id, name), `branches[]` (id, name), `departments[]` (id, name)
 
 ### GET /api/users/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `users.manage`
+- **Sign-in:** needed. **Permission:** `users.manage`
 - **Answer:** 200, `data`: `user` (id, employee_no, full_name, email, phone, role_id, branch_id, department_id, job_position, status, profile_image, last_login_at, created_at, updated_at, …), `roles[]` (id, name), `branches[]` (id, name), `departments[]` (id, name)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -365,7 +646,7 @@ The record and the choices for its form.
 
 Message on success: “Employee account created. The temporary password must be changed at the first login.”
 
-- **Permission:** `users.manage`
+- **Sign-in:** needed. **Permission:** `users.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -387,7 +668,7 @@ Message on success: “Employee account created. The temporary password must be 
 
 Message on success: “Temporary password set. The employee must change it at the next login.”
 
-- **Permission:** `users.manage`
+- **Sign-in:** needed. **Permission:** `users.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -401,7 +682,7 @@ Message on success: “Temporary password set. The employee must change it at th
 
 Message on success: “Account status changed.”
 
-- **Permission:** `users.manage`
+- **Sign-in:** needed. **Permission:** `users.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -415,7 +696,7 @@ Message on success: “Account status changed.”
 
 Message on success: “Employee saved.”
 
-- **Permission:** `users.manage`
+- **Sign-in:** needed. **Permission:** `users.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -436,7 +717,7 @@ Message on success: “Employee saved.”
 
 Message on success: “Account status changed.”
 
-- **Permission:** `users.manage`
+- **Sign-in:** needed. **Permission:** `users.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 409 “You cannot deactivate your own account.”; 404 no such record, or not yours to see
 
@@ -456,21 +737,21 @@ Message on success: “Account status changed.”
 
 Data of the page.
 
-- **Permission:** `roles.manage`
+- **Sign-in:** needed. **Permission:** `roles.manage`
 - **Answer:** 200, `data`: `roles[]` (id, slug, name, description, is_system, is_privileged, created_at, updated_at, user_count, permission_count)
 
 ### GET /api/roles/form
 
 Choices for an empty form.
 
-- **Permission:** `roles.manage`
+- **Sign-in:** needed. **Permission:** `roles.manage`
 - **Answer:** 200, `data`: `role`, `granted[]`, `modules` (General, Users, Organisation, Assets, Stock, Allocation, Tickets, Maintenance, Reports, System)
 
 ### GET /api/roles/{id}
 
 One record.
 
-- **Permission:** `roles.manage`
+- **Sign-in:** needed. **Permission:** `roles.manage`
 - **Answer:** 200, `data`: `role` (id, slug, name, description, is_system, is_privileged, created_at, updated_at), `granted[]`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -478,7 +759,7 @@ One record.
 
 The record and the choices for its form.
 
-- **Permission:** `roles.manage`
+- **Sign-in:** needed. **Permission:** `roles.manage`
 - **Answer:** 200, `data`: `role` (id, slug, name, description, is_system, is_privileged, created_at, updated_at), `granted[]`, `modules` (General, Users, Organisation, Assets, Stock, Allocation, Tickets, Maintenance, Reports, System)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -486,7 +767,7 @@ The record and the choices for its form.
 
 Message on success: “Role saved.”
 
-- **Permission:** `roles.manage`
+- **Sign-in:** needed. **Permission:** `roles.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -503,7 +784,7 @@ Message on success: “Role saved.”
 
 Message on success: “Role saved.”
 
-- **Permission:** `roles.manage`
+- **Sign-in:** needed. **Permission:** `roles.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -520,7 +801,7 @@ Message on success: “Role saved.”
 
 Message on success: “Role deleted.”
 
-- **Permission:** `roles.manage`
+- **Sign-in:** needed. **Permission:** `roles.manage`
 - **Answer:** 200, `data`: `redirect`
 - **Errors:** 409 “Built-in roles and roles in use cannot be deleted.”; 404 no such record, or not yours to see
 
@@ -557,7 +838,7 @@ Message on success: “Role deleted.”
 
 List, page by page.
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Query:** `active`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `f` (filters used), `columns` (code, name, phone, address), `extraFilters[]`, `rows[]` (id, code, name, address, phone, email, is_active, created_at, updated_at), `pager`, `total`
 
@@ -565,14 +846,14 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row`, `fields[]` (name, type, label, options)
 
 ### GET /api/branches/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row` (id, code, name, address, phone, email, is_active, created_at, updated_at), `fields[]` (name, type, label, options)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -580,7 +861,7 @@ The record and the choices for its form.
 
 One record.
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Answer:** 200, `data`: `id`, `code`, `name`, `address`, `phone`, `email`, `is_active`, `created_at`, `updated_at`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -588,7 +869,7 @@ One record.
 
 Message on success: “Branch added.”
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -606,7 +887,7 @@ Message on success: “Branch added.”
 
 Message on success: “Branch deactivated.”
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -620,7 +901,7 @@ Message on success: “Branch deactivated.”
 
 Message on success: “Branch saved.”
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -638,7 +919,7 @@ Message on success: “Branch saved.”
 
 Message on success: “Branch deleted.”
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 409 ““Head Office” is in use and cannot be deleted. Deactivate it instead.”; 404 no such record, or not yours to see
 
@@ -646,7 +927,7 @@ Message on success: “Branch deleted.”
 
 List, page by page.
 
-- **Permission:** `departments.manage`
+- **Sign-in:** needed. **Permission:** `departments.manage`
 - **Query:** `active`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `f` (filters used), `columns` (code, name, description), `extraFilters[]`, `rows[]` (id, code, name, description, is_active, created_at, updated_at), `pager`, `total`
 
@@ -654,14 +935,14 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `departments.manage`
+- **Sign-in:** needed. **Permission:** `departments.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row`, `fields[]` (name, type, label, options)
 
 ### GET /api/departments/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `departments.manage`
+- **Sign-in:** needed. **Permission:** `departments.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row` (id, code, name, description, is_active, created_at, updated_at), `fields[]` (name, type, label, options)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -669,7 +950,7 @@ The record and the choices for its form.
 
 One record.
 
-- **Permission:** `departments.manage`
+- **Sign-in:** needed. **Permission:** `departments.manage`
 - **Answer:** 200, `data`: `id`, `code`, `name`, `description`, `is_active`, `created_at`, `updated_at`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -677,7 +958,7 @@ One record.
 
 Message on success: “Department added.”
 
-- **Permission:** `departments.manage`
+- **Sign-in:** needed. **Permission:** `departments.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -693,7 +974,7 @@ Message on success: “Department added.”
 
 Message on success: “Department deactivated.”
 
-- **Permission:** `departments.manage`
+- **Sign-in:** needed. **Permission:** `departments.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -707,7 +988,7 @@ Message on success: “Department deactivated.”
 
 Message on success: “Department saved.”
 
-- **Permission:** `departments.manage`
+- **Sign-in:** needed. **Permission:** `departments.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -723,7 +1004,7 @@ Message on success: “Department saved.”
 
 Message on success: “Department deleted.”
 
-- **Permission:** `departments.manage`
+- **Sign-in:** needed. **Permission:** `departments.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -731,7 +1012,7 @@ Message on success: “Department deleted.”
 
 List, page by page.
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Query:** `active`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `f` (filters used), `columns` (branch_name, name, description), `extraFilters[]`, `rows[]`, `pager`, `total`
 
@@ -739,14 +1020,14 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row`, `fields[]` (name, type, label, options)
 
 ### GET /api/locations/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row` (id, branch_id, name, description, is_active, created_at, updated_at), `fields[]` (name, type, label, options)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -754,7 +1035,7 @@ The record and the choices for its form.
 
 One record.
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Answer:** 200, `data`: `id`, `branch_id`, `name`, `description`, `is_active`, `created_at`, `updated_at`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -762,7 +1043,7 @@ One record.
 
 Message on success: “Location added.”
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -778,7 +1059,7 @@ Message on success: “Location added.”
 
 Message on success: “Location deactivated.”
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -792,7 +1073,7 @@ Message on success: “Location deactivated.”
 
 Message on success: “Location saved.”
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -807,7 +1088,7 @@ Message on success: “Location saved.”
 
 Message on success: “Location deleted.”
 
-- **Permission:** `branches.manage`
+- **Sign-in:** needed. **Permission:** `branches.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -836,7 +1117,7 @@ Message on success: “Location deleted.”
 
 List, page by page.
 
-- **Permission:** `categories.manage`
+- **Sign-in:** needed. **Permission:** `categories.manage`
 - **Query:** `active`, `kind`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `f` (filters used), `columns` (code, name, kind, description, asset_count, created_at), `extraFilters` (kind), `rows[]` (id, code, name, kind, description, is_active, created_at, updated_at, asset_count, item_count), `pager`, `total`
 
@@ -844,14 +1125,14 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `categories.manage`
+- **Sign-in:** needed. **Permission:** `categories.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row`, `fields[]` (name, type, label, options)
 
 ### GET /api/categories/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `categories.manage`
+- **Sign-in:** needed. **Permission:** `categories.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row` (id, code, name, kind, description, is_active, created_at, updated_at), `fields[]` (name, type, label, options)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -859,7 +1140,7 @@ The record and the choices for its form.
 
 One record.
 
-- **Permission:** `categories.manage` or `assets.view`
+- **Sign-in:** needed. **Permission:** `categories.manage` or `assets.view`
 - **Answer:** 200, `data`: `c` (id, code, name, kind, description, is_active, created_at, updated_at, asset_count, item_count), `counts` (registered, available, allocated, under_maintenance, damaged, lost, disposed, inactive), `assets[]` (id, asset_code, name, category_id, description, serial_number, model, manufacturer, purchase_date, purchase_cost, invoice_no, supplier_id, warranty_start, warranty_expiry, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -867,7 +1148,7 @@ One record.
 
 Message on success: “Category added.”
 
-- **Permission:** `categories.manage`
+- **Sign-in:** needed. **Permission:** `categories.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -884,7 +1165,7 @@ Message on success: “Category added.”
 
 Message on success: “Category deactivated.”
 
-- **Permission:** `categories.manage`
+- **Sign-in:** needed. **Permission:** `categories.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -898,7 +1179,7 @@ Message on success: “Category deactivated.”
 
 Message on success: “Category saved.”
 
-- **Permission:** `categories.manage`
+- **Sign-in:** needed. **Permission:** `categories.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -915,7 +1196,7 @@ Message on success: “Category saved.”
 
 Message on success: “Category deleted.”
 
-- **Permission:** `categories.manage`
+- **Sign-in:** needed. **Permission:** `categories.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 409 ““Counted” is in use and cannot be deleted. Deactivate it instead.”; 404 no such record, or not yours to see
 
@@ -923,7 +1204,7 @@ Message on success: “Category deleted.”
 
 List, page by page.
 
-- **Permission:** `tickets.categories`
+- **Sign-in:** needed. **Permission:** `tickets.categories`
 - **Query:** `active`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `f` (filters used), `columns` (name, description), `extraFilters[]`, `rows[]` (id, name, description, is_active, created_at, updated_at), `pager`, `total`
 
@@ -931,14 +1212,14 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `tickets.categories`
+- **Sign-in:** needed. **Permission:** `tickets.categories`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row`, `fields[]` (name, type, label, options)
 
 ### GET /api/ticket-categories/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `tickets.categories`
+- **Sign-in:** needed. **Permission:** `tickets.categories`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row` (id, name, description, is_active, created_at, updated_at), `fields[]` (name, type, label, options)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -946,7 +1227,7 @@ The record and the choices for its form.
 
 One record.
 
-- **Permission:** `tickets.categories`
+- **Sign-in:** needed. **Permission:** `tickets.categories`
 - **Answer:** 200, `data`: `id`, `name`, `description`, `is_active`, `created_at`, `updated_at`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -954,7 +1235,7 @@ One record.
 
 Message on success: “Ticket category added.”
 
-- **Permission:** `tickets.categories`
+- **Sign-in:** needed. **Permission:** `tickets.categories`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -969,7 +1250,7 @@ Message on success: “Ticket category added.”
 
 Message on success: “Ticket category deactivated.”
 
-- **Permission:** `tickets.categories`
+- **Sign-in:** needed. **Permission:** `tickets.categories`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -983,7 +1264,7 @@ Message on success: “Ticket category deactivated.”
 
 Message on success: “Ticket category saved.”
 
-- **Permission:** `tickets.categories`
+- **Sign-in:** needed. **Permission:** `tickets.categories`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -998,7 +1279,7 @@ Message on success: “Ticket category saved.”
 
 Message on success: “Ticket category deleted.”
 
-- **Permission:** `tickets.categories`
+- **Sign-in:** needed. **Permission:** `tickets.categories`
 - **Answer:** 200, no `data`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1019,7 +1300,7 @@ Message on success: “Ticket category deleted.”
 
 List, page by page.
 
-- **Permission:** `suppliers.manage`
+- **Sign-in:** needed. **Permission:** `suppliers.manage`
 - **Query:** `active`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `f` (filters used), `columns` (name, contact_person, phone, email), `extraFilters[]`, `rows[]` (id, name, contact_person, phone, email, address, registration_no, description, is_active, created_at, updated_at), `pager`, `total`
 
@@ -1027,14 +1308,14 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `suppliers.manage`
+- **Sign-in:** needed. **Permission:** `suppliers.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row`, `fields[]` (name, type, label, options)
 
 ### GET /api/suppliers/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `suppliers.manage`
+- **Sign-in:** needed. **Permission:** `suppliers.manage`
 - **Answer:** 200, `data`: `route`, `title`, `singular`, `intro`, `row` (id, name, contact_person, phone, email, address, registration_no, description, is_active, created_at, updated_at), `fields[]` (name, type, label, options)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1042,7 +1323,7 @@ The record and the choices for its form.
 
 One record.
 
-- **Permission:** `suppliers.manage` or `assets.view`
+- **Sign-in:** needed. **Permission:** `suppliers.manage` or `assets.view`
 - **Answer:** 200, `data`: `s` (id, name, contact_person, phone, email, address, registration_no, description, is_active, created_at, updated_at), `counts` (registered, available, allocated, under_maintenance, damaged, lost, disposed, inactive), `assets[]` (id, asset_code, name, category_id, description, serial_number, model, manufacturer, purchase_date, purchase_cost, invoice_no, supplier_id, warranty_start, warranty_expiry, …), `purchases[]`, `receipts[]`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1050,7 +1331,7 @@ One record.
 
 Message on success: “Supplier added.”
 
-- **Permission:** `suppliers.manage`
+- **Sign-in:** needed. **Permission:** `suppliers.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1070,7 +1351,7 @@ Message on success: “Supplier added.”
 
 Message on success: “Supplier deactivated.”
 
-- **Permission:** `suppliers.manage`
+- **Sign-in:** needed. **Permission:** `suppliers.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1084,7 +1365,7 @@ Message on success: “Supplier deactivated.”
 
 Message on success: “Supplier saved.”
 
-- **Permission:** `suppliers.manage`
+- **Sign-in:** needed. **Permission:** `suppliers.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1104,7 +1385,7 @@ Message on success: “Supplier saved.”
 
 Message on success: “Supplier deleted.”
 
-- **Permission:** `suppliers.manage`
+- **Sign-in:** needed. **Permission:** `suppliers.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 409 ““Api Supplier 2” is in use and cannot be deleted. Deactivate it instead.”; 404 no such record, or not yours to see
 
@@ -1128,11 +1409,107 @@ Message on success: “Supplier deleted.”
 | DELETE | `/api/assets/{id}/files/{fileId}` | `assets.manage` |
 | GET | `/api/catalogue` | `assets.catalogue` |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`POST /api/assets` as Inventory Officer, status **201**
+
+Request:
+
+```json
+{
+  "name": "Laptop", "category_id": 1, "branch_id": 1, "asset_condition": "good", "serial_number": "SN-1001", "purchase_date": "2026-12-01",
+  "purchase_cost": "150000"
+}
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Asset registered.", "data": {"id": 1, "redirect": "/assets/1"} }
+```
+
+`GET /api/assets?q=laptop&status=available` as Inventory Officer, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": {
+      "category_id": "", "branch_id": "", "department_id": "", "status": "available", "condition": "", "active": "", "supplier_id": "",
+      "purchased_from": "", "purchased_to": "", "warranty": "", "q": "laptop", "sort": "", "dir": ""
+    },
+    "suppliers": [ {"id": 1, "name": "Example Supplier"} ],
+    "categories": [ {"id": 1, "name": "Computer Equipment"} ],
+    "branches": [ {"id": 1, "name": "Head Office"} ], "departments": [ {"id": 1, "name": "Administration"} ],
+    "rows": [
+      {
+        "id": 5, "asset_code": "AAIB-COM-00005", "name": "Laptop 5", "category_id": 1, "description": null, "serial_number": "SN-1005", "model": null,
+        "manufacturer": null, "purchase_date": null, "purchase_cost": null, "invoice_no": null, "supplier_id": null, "warranty_start": null,
+        "warranty_expiry": null, "warranty_notified_for": null, "branch_id": 2, "department_id": null, "location_id": null, "asset_condition": "good",
+        "status": "available", "is_active": 1, "disposed_at": null, "disposal_reason": null, "next_service_date": null, "created_by": "3",
+        "created_at": "2026-12-31 10:17:18", "updated_at": "2026-12-31 10:17:18", "category_name": "Computer Equipment", "branch_name": "Test Branch",
+        "department_name": null, "location_name": null, "supplier_name": null, "creator_name": "Test Inventory Officer", "allocation_id": null,
+        "holder_id": null, "holder_name": null
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 5 },
+    "total": 5
+  }
+}
+```
+
+`GET /api/assets/1` as Inventory Officer, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "a": {
+      "id": 1, "asset_code": "AAIB-COM-00001", "name": "Laptop", "category_id": 1, "description": null, "serial_number": "SN-1001", "model": null,
+      "manufacturer": null, "purchase_date": "2026-12-01", "purchase_cost": "150000.00", "invoice_no": null, "supplier_id": null,
+      "warranty_start": null, "warranty_expiry": null, "warranty_notified_for": null, "branch_id": 1, "department_id": null, "location_id": null,
+      "asset_condition": "good", "status": "available", "is_active": 1, "disposed_at": null, "disposal_reason": null, "next_service_date": null,
+      "created_by": "3", "created_at": "2026-12-31 10:17:17", "updated_at": "2026-12-31 10:17:17", "category_name": "Computer Equipment",
+      "branch_name": "Head Office", "department_name": null, "location_name": null, "supplier_name": null, "creator_name": "Test Inventory Officer",
+      "allocation_id": null, "holder_id": null, "holder_name": null
+    },
+    "files": [],
+    "history": [
+      {
+        "id": 1, "asset_id": 1, "event": "created", "description": "Asset AAIB-COM-00001 registered", "reference_no": null, "reference_link": null,
+        "user_id": 3, "created_at": "2026-12-31 10:17:17", "asset_code": "AAIB-COM-00001", "asset_name": "Laptop",
+        "full_name": "Test Inventory Officer"
+      }
+    ],
+    "allocations": [], "maintenance": [], "tickets": []
+  }
+}
+```
+
+`POST /api/assets` as Inventory Officer, status **422**
+
+Request:
+
+```json
+{ "name": "", "category_id": 1, "branch_id": 1, "asset_condition": "good" }
+```
+
+Answer:
+
+```json
+{
+  "success": false, "message": "Please correct the highlighted fields.", "data": null, "code": "invalid",
+  "errors": { "name": "Asset name is required." }
+}
+```
+
+</details>
+
 ### GET /api/asset-history
 
 List, page by page.
 
-- **Permission:** `assets.view`
+- **Sign-in:** needed. **Permission:** `assets.view`
 - **Query:** `activity`, `branch_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `a`, `f` (filters used), `branches[]` (id, name), `rows[]` (id, asset_id, event, description, reference_no, reference_link, user_id, created_at, asset_code, asset_name, full_name), `pager`, `total`
 
@@ -1140,7 +1517,7 @@ List, page by page.
 
 List, page by page.
 
-- **Permission:** `assets.view`
+- **Sign-in:** needed. **Permission:** `assets.view`
 - **Query:** `category_id`, `branch_id`, `department_id`, `status`, `condition`, `active`, `supplier_id`, `purchased_from`, `purchased_to`, `warranty`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `suppliers[]` (id, name), `categories[]` (id, name), `branches[]` (id, name), `departments[]` (id, name), `rows[]` (id, asset_code, name, category_id, description, serial_number, model, manufacturer, purchase_date, purchase_cost, invoice_no, supplier_id, warranty_start, warranty_expiry, …), `pager`, `total`
 
@@ -1148,7 +1525,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `assets.view`
+- **Sign-in:** needed. **Permission:** `assets.view`
 - **Answer:** 200, `data`: `a` (id, asset_code, name, category_id, description, serial_number, model, manufacturer, purchase_date, purchase_cost, invoice_no, supplier_id, warranty_start, warranty_expiry, …), `files[]`, `history[]` (id, asset_id, event, description, reference_no, reference_link, user_id, created_at, asset_code, asset_name, full_name), `allocations[]` (id, allocation_no, asset_id, stock_item_id, quantity, stock_transaction_id, user_id, branch_id, department_id, request_id, issued_by, issued_at, expected_return, condition_out, …), `maintenance[]` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …), `tickets[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1156,7 +1533,7 @@ One record.
 
 List, page by page.
 
-- **Permission:** `assets.view`
+- **Sign-in:** needed. **Permission:** `assets.view`
 - **Query:** `activity`, `branch_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `a` (id, asset_code, name, category_id, description, serial_number, model, manufacturer, purchase_date, purchase_cost, invoice_no, supplier_id, warranty_start, warranty_expiry, …), `f` (filters used), `branches[]` (id, name), `rows[]` (id, asset_id, event, description, reference_no, reference_link, user_id, created_at, asset_code, asset_name, full_name), `pager`, `total`
 - **Errors:** 404 no such record, or not yours to see
@@ -1165,7 +1542,7 @@ List, page by page.
 
 The asset list as a file.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Query:** `category_id`, `branch_id`, `department_id`, `status`, `condition`, `active`, `supplier_id`, `purchased_from`, `purchased_to`, `warranty`, `q`, `sort`, `dir`
 - **Answer:** 200
 
@@ -1173,14 +1550,14 @@ The asset list as a file.
 
 Choices for an empty form.
 
-- **Permission:** `assets.manage`
+- **Sign-in:** needed. **Permission:** `assets.manage`
 - **Answer:** 200, `data`: `a`, `suppliers[]` (id, name), `locations[]`, `categories[]` (id, name), `branches[]` (id, name), `departments[]` (id, name)
 
 ### GET /api/assets/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `assets.manage`
+- **Sign-in:** needed. **Permission:** `assets.manage`
 - **Answer:** 200, `data`: `a` (id, asset_code, name, category_id, description, serial_number, model, manufacturer, purchase_date, purchase_cost, invoice_no, supplier_id, warranty_start, warranty_expiry, …), `suppliers[]` (id, name), `locations[]`, `categories[]` (id, name), `branches[]` (id, name), `departments[]` (id, name)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1188,7 +1565,7 @@ The record and the choices for its form.
 
 Message on success: “Asset registered.”
 
-- **Permission:** `assets.manage`
+- **Sign-in:** needed. **Permission:** `assets.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1218,7 +1595,7 @@ Message on success: “Asset registered.”
 
 Message on success: “Asset status updated.”
 
-- **Permission:** `assets.manage`
+- **Sign-in:** needed. **Permission:** `assets.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1234,7 +1611,7 @@ Message on success: “Asset status updated.”
 
 Message on success: “Asset disposed. Its history stays available.”
 
-- **Permission:** `assets.dispose`
+- **Sign-in:** needed. **Permission:** `assets.dispose`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1248,7 +1625,7 @@ Message on success: “Asset disposed. Its history stays available.”
 
 Message on success: “Asset activated.”
 
-- **Permission:** `assets.manage`
+- **Sign-in:** needed. **Permission:** `assets.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1262,7 +1639,7 @@ Message on success: “Asset activated.”
 
 Message on success: “Asset saved.”
 
-- **Permission:** `assets.manage`
+- **Sign-in:** needed. **Permission:** `assets.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1290,7 +1667,7 @@ Message on success: “Asset saved.”
 
 Message on success: “Asset deactivated. Its history stays available.”
 
-- **Permission:** `assets.manage`
+- **Sign-in:** needed. **Permission:** `assets.manage`
 - **Answer:** 200, `data`: `redirect`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1298,7 +1675,7 @@ Message on success: “Asset deactivated. Its history stays available.”
 
 Message on success: “File removed.”
 
-- **Permission:** `assets.manage`
+- **Sign-in:** needed. **Permission:** `assets.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1306,7 +1683,7 @@ Message on success: “File removed.”
 
 List, page by page.
 
-- **Permission:** `assets.catalogue`
+- **Sign-in:** needed. **Permission:** `assets.catalogue`
 - **Query:** `category_id`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `categories[]` (id, name), `stock[]` (id, item_code, name, unit, description, category_name, quantity), `rows[]` (id, asset_code, name, description, model, manufacturer, asset_condition, category_name, location_name), `pager`, `total`
 
@@ -1333,11 +1710,69 @@ List, page by page.
 | PUT | `/api/stock/items/{id}` | `stock.manage` |
 | PUT | `/api/stock/items/{id}/minimum` | `stock.manage` |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`POST /api/stock/items` as Inventory Officer, status **201**
+
+Request:
+
+```json
+{ "name": "Printer paper A4", "category_id": 6, "unit": "box" }
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Stock item added. Receive stock to set its first quantity.", "data": {"id": 1, "redirect": "/stock/items/1"} }
+```
+
+`GET /api/stock` as Inventory Officer, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": { "category_id": "", "branch_id": "", "level": "", "active": "", "q": "", "sort": "", "dir": "" },
+    "cards": { "units": 20, "low": 0, "out": 0, "received": 20, "issued": 0, "items": 1, "waiting": 0 },
+    "categories": [ {"id": 6, "name": "Electrical Equipment"} ],
+    "branches": [ {"id": 1, "name": "Head Office"} ],
+    "rows": [
+      {
+        "id": 1, "item_code": "ITM-00001", "name": "Printer paper A4", "category_id": 6, "unit": "box", "supplier_id": null, "description": null,
+        "is_active": 1, "created_at": "2026-12-31 10:17:19", "updated_at": "2026-12-31 10:17:19", "category_name": "Electrical Equipment",
+        "quantity": "20", "min_quantity": "5", "low_count": 0
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 1 },
+    "total": 1
+  }
+}
+```
+
+`POST /api/stock/out` as Inventory Officer, status **409**
+
+Request:
+
+```json
+{
+  "stock_item_id": 1, "branch_id": 1, "quantity": 500, "issued_to": 5, "transaction_date": "2026-12-31", "reason": "Office use",
+  "request_key": "942e484bdd0040cf91502ad51d87f8b5"
+}
+```
+
+Answer:
+
+```json
+{ "success": false, "message": "Only 20 box of Printer paper A4 in stock at this branch; 500 cannot be taken out.", "data": null }
+```
+
+</details>
+
 ### GET /api/stock
 
 List, page by page.
 
-- **Permission:** `stock.view` or `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.view` or `stock.manage`
 - **Query:** `category_id`, `branch_id`, `level`, `active`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `cards` (units, low, out, received, issued, items, waiting), `categories[]` (id, name), `branches[]` (id, name), `rows[]` (id, item_code, name, category_id, unit, supplier_id, description, is_active, created_at, updated_at, category_name, quantity, min_quantity, low_count), `pager`, `total`
 
@@ -1345,7 +1780,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `stock.view` or `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.view` or `stock.manage`
 - **Answer:** 200, `data`: `item` (id, item_code, name, category_id, unit, supplier_id, description, is_active, created_at, updated_at, category_name, supplier_name), `levels[]` (id, stock_item_id, branch_id, quantity, min_quantity, updated_at, low_notified_at, branch_name), `transactions[]` (id, transaction_no, stock_item_id, branch_id, type, quantity, previous_quantity, updated_quantity, unit_cost, supplier_id, delivery_id, transfer_id, issued_to, department_id, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1353,7 +1788,7 @@ One record.
 
 List, page by page.
 
-- **Permission:** `stock.view` or `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.view` or `stock.manage`
 - **Query:** `category_id`, `branch_id`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `categories[]` (id, name), `branches[]` (id, name), `rows[]` (id, item_code, name, unit, category_name, branch_name, branch_id, quantity, min_quantity, supplier_name, shortage), `pager`, `total`
 
@@ -1361,7 +1796,7 @@ List, page by page.
 
 List, page by page.
 
-- **Permission:** `stock.view` or `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.view` or `stock.manage`
 - **Query:** `type`, `status`, `branch_id`, `item_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `items[]` (id, name), `branches[]` (id, name), `rows[]` (id, transaction_no, stock_item_id, branch_id, type, quantity, previous_quantity, updated_quantity, unit_cost, supplier_id, delivery_id, transfer_id, issued_to, department_id, …), `pager`, `total`
 
@@ -1369,7 +1804,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `stock.view` or `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.view` or `stock.manage`
 - **Answer:** 200, `data`: `t` (id, transaction_no, stock_item_id, branch_id, type, quantity, previous_quantity, updated_quantity, unit_cost, supplier_id, delivery_id, transfer_id, issued_to, department_id, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1377,14 +1812,14 @@ One record.
 
 Choices for an empty form.
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Answer:** 200, `data`: `item`, `categories[]` (id, name), `suppliers[]` (id, name)
 
 ### GET /api/stock/items/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Answer:** 200, `data`: `item` (id, item_code, name, category_id, unit, supplier_id, description, is_active, created_at, updated_at), `categories[]` (id, name), `suppliers[]` (id, name)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1392,7 +1827,7 @@ The record and the choices for its form.
 
 Choices for an empty form.
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Query:** `item`, `branch`
 - **Answer:** 200, `data`: `mode`, `items[]` (id, name), `branches[]` (id, name), `suppliers[]` (id, name), `users[]`, `departments[]`, `item`, `branch`, `needsApproval`
 
@@ -1400,7 +1835,7 @@ Choices for an empty form.
 
 Choices for an empty form.
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Query:** `item`, `branch`
 - **Answer:** 200, `data`: `mode`, `items[]` (id, name), `branches[]` (id, name), `suppliers[]`, `users[]` (id, name), `departments[]` (id, name), `item`, `branch`, `needsApproval`
 
@@ -1408,7 +1843,7 @@ Choices for an empty form.
 
 Choices for an empty form.
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Query:** `item`, `branch`
 - **Answer:** 200, `data`: `mode`, `items[]` (id, name), `branches[]` (id, name), `suppliers[]`, `users[]`, `departments[]`, `item`, `branch`, `needsApproval`
 
@@ -1416,7 +1851,7 @@ Choices for an empty form.
 
 Message on success: “Stock item added. Receive stock to set its first quantity.”
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1434,7 +1869,7 @@ Message on success: “Stock item added. Receive stock to set its first quantity
 
 Message on success: “Stock updated.”
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1456,7 +1891,7 @@ Message on success: “Stock updated.”
 
 Message on success: “Stock updated.”
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1477,7 +1912,7 @@ Message on success: “Stock updated.”
 
 Message on success: “Transaction submitted. The stock changes after approval.”
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1496,7 +1931,7 @@ Message on success: “Transaction submitted. The stock changes after approval.�
 
 Message on success: “Transaction approved and posted.”
 
-- **Permission:** `stock.approve`
+- **Sign-in:** needed. **Permission:** `stock.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1510,7 +1945,7 @@ Message on success: “Transaction approved and posted.”
 
 Message on success: “Transaction rejected.”
 
-- **Permission:** `stock.approve`
+- **Sign-in:** needed. **Permission:** `stock.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1524,7 +1959,7 @@ Message on success: “Transaction rejected.”
 
 Message on success: “Stock item saved.”
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1543,7 +1978,7 @@ Message on success: “Stock item saved.”
 
 Message on success: “Minimum stock saved.”
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1569,7 +2004,7 @@ Message on success: “Minimum stock saved.”
 
 List, page by page.
 
-- **Permission:** `stock.view` or `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.view` or `stock.manage`
 - **Query:** `status`, `branch_id`, `supplier_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `suppliers[]` (id, name), `rows[]`, `pager`, `total`
 
@@ -1577,7 +2012,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `stock.view` or `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.view` or `stock.manage`
 - **Answer:** 200, `data`: `p` (id, purchase_no, supplier_id, branch_id, order_date, reference_no, notes, status, created_by, created_at, updated_at, supplier_name, branch_name, user_name, …), `lines[]` (id, purchase_id, stock_item_id, quantity, received_quantity, unit_cost, name, item_code, unit), `deliveries[]` (id, delivery_no, purchase_id, delivery_note_no, invoice_no, delivered_on, notes, received_by, created_at, full_name, units)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1585,14 +2020,14 @@ One record.
 
 Choices for an empty form.
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Answer:** 200, `data`: `branches[]` (id, name), `suppliers[]` (id, name), `items[]` (id, name)
 
 ### POST /api/purchases
 
 Message on success: “Purchase recorded.”
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1613,7 +2048,7 @@ Message on success: “Purchase recorded.”
 
 Message on success: “Delivery recorded and stock updated.”
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1631,7 +2066,7 @@ Message on success: “Delivery recorded and stock updated.”
 
 Message on success: “Purchase cancelled.”
 
-- **Permission:** `stock.manage`
+- **Sign-in:** needed. **Permission:** `stock.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 409 “Only a purchase without deliveries can be cancelled.”; 404 no such record, or not yours to see
 
@@ -1648,11 +2083,80 @@ Message on success: “Purchase cancelled.”
 | POST | `/api/equipment-requests/{id}/reject` | `requests.approve` |
 | POST | `/api/equipment-requests/{id}/cancel` | `requests.create` |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`POST /api/equipment-requests` as Staff, status **201**
+
+Request:
+
+```json
+{ "kind": "asset", "asset_id": 2, "quantity": 1, "purpose": "Field work", "needed_from": "2027-01-01" }
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Your request was submitted.", "data": {"id": 1, "redirect": "/requests/1"} }
+```
+
+`GET /api/equipment-requests` as Inventory Officer, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": { "status": "", "branch_id": "", "mine": "", "from": "", "to": "", "q": "", "sort": "", "dir": "" },
+    "branches": [ {"id": 1, "name": "Head Office"} ],
+    "rows": [
+      {
+        "id": 1, "request_no": "REQ-2026-00001", "user_id": 5, "branch_id": 2, "asset_id": 2, "stock_item_id": null, "category_id": 1, "quantity": "1",
+        "purpose": "Field work", "needed_from": "2027-01-01", "expected_return": null, "status": "submitted", "reviewed_by": null, "reviewed_at": null,
+        "review_note": null, "created_at": "2026-12-31 10:17:19", "updated_at": "2026-12-31 10:17:19", "user_name": "Test Employee",
+        "employee_no": "T-005", "branch_name": "Test Branch", "category_name": "Computer Equipment", "asset_code": "AAIB-COM-00002",
+        "asset_name": "Laptop 2", "unit": null, "reviewer_name": null, "allocation_id": null, "allocation_no": null
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 1 },
+    "total": 1
+  }
+}
+```
+
+`POST /api/equipment-requests/1/reject` as Inventory Officer, status **409**
+
+Request:
+
+```json
+{ "note": "" }
+```
+
+Answer:
+
+```json
+{ "success": false, "message": "Give a reason for the rejection.", "data": null }
+```
+
+`POST /api/equipment-requests/1/approve` as Inventory Officer, status **200**
+
+Request:
+
+```json
+{ "note": "Agreed" }
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Request approved.", "data": null }
+```
+
+</details>
+
 ### GET /api/equipment-requests
 
 List, page by page.
 
-- **Permission:** `requests.create` or `requests.view`
+- **Sign-in:** needed. **Permission:** `requests.create` or `requests.view`
 - **Query:** `status`, `branch_id`, `mine`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `rows[]`, `pager`, `total`
 
@@ -1660,7 +2164,7 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `requests.create`
+- **Sign-in:** needed. **Permission:** `requests.create`
 - **Query:** `asset`, `item`
 - **Answer:** 200, `data`: `assets[]` (id, name), `categories[]` (id, name), `asset`, `item`, `items[]` (id, name)
 
@@ -1668,7 +2172,7 @@ Choices for an empty form.
 
 One record.
 
-- **Permission:** `requests.create` or `requests.view`
+- **Sign-in:** needed. **Permission:** `requests.create` or `requests.view`
 - **Answer:** 200, `data`: `r` (id, request_no, user_id, branch_id, asset_id, stock_item_id, category_id, quantity, purpose, needed_from, expected_return, status, reviewed_by, reviewed_at, …), `level`, `issueStock`, `departments[]` (id, name), `assets[]` (id, name)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1676,7 +2180,7 @@ One record.
 
 Message on success: “Your request was submitted.”
 
-- **Permission:** `requests.create`
+- **Sign-in:** needed. **Permission:** `requests.create`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1697,7 +2201,7 @@ Message on success: “Your request was submitted.”
 
 Message on success: “The request is now under review.”
 
-- **Permission:** `requests.approve`
+- **Sign-in:** needed. **Permission:** `requests.approve`
 - **Answer:** 200, no `data`
 - **Errors:** 409 “This request is under review, so this step is no longer possible.”; 404 no such record, or not yours to see
 
@@ -1705,7 +2209,7 @@ Message on success: “The request is now under review.”
 
 Message on success: “Request approved.”
 
-- **Permission:** `requests.approve`
+- **Sign-in:** needed. **Permission:** `requests.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1719,7 +2223,7 @@ Message on success: “Request approved.”
 
 Message on success: “Request rejected.”
 
-- **Permission:** `requests.approve`
+- **Sign-in:** needed. **Permission:** `requests.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1733,7 +2237,7 @@ Message on success: “Request rejected.”
 
 Message on success: “Request cancelled.”
 
-- **Permission:** `requests.create`
+- **Sign-in:** needed. **Permission:** `requests.create`
 - **Answer:** 200, no `data`
 - **Errors:** 409 “Only your own open requests can be cancelled.”; 404 no such record, or not yours to see
 
@@ -1746,11 +2250,67 @@ Message on success: “Request cancelled.”
 | GET | `/api/allocations/{id}` | `requests.create` or `allocations.view` |
 | POST | `/api/allocations` | `allocations.manage` |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`POST /api/allocations` as Inventory Officer, status **201**
+
+Request:
+
+```json
+{ "asset_id": 3, "user_id": 5, "expected_return": "2027-01-30", "notes": "With charger" }
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Equipment issued.", "data": {"id": 1, "redirect": "/allocations/1"} }
+```
+
+`GET /api/allocations` as Inventory Officer, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": { "view": "", "status": "", "branch_id": "", "mine": "", "from": "", "to": "", "q": "", "sort": "", "dir": "" },
+    "branches": [ {"id": 1, "name": "Head Office"} ],
+    "rows": [
+      {
+        "id": 1, "allocation_no": "ALC-2026-00001", "asset_id": 3, "stock_item_id": null, "quantity": "1", "stock_transaction_id": null, "user_id": 5,
+        "branch_id": 2, "department_id": null, "request_id": null, "issued_by": "3", "issued_at": "2026-12-31 10:17:19",
+        "expected_return": "2027-01-30", "condition_out": "good", "notes": "With charger", "status": "active", "returned_at": null,
+        "active_asset_id": 3, "asset_code": "AAIB-COM-00003", "asset_name": "Laptop 3", "asset_status": "allocated", "unit": null,
+        "transaction_no": null, "user_name": "Test Employee", "employee_no": "T-005", "branch_name": "Test Branch",
+        "issuer_name": "Test Inventory Officer", "request_no": null, "department_name": "Administration", "for_department": null
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 1 },
+    "total": 1
+  }
+}
+```
+
+`POST /api/allocations` as Inventory Officer, status **409**
+
+Request:
+
+```json
+{ "asset_id": 3, "user_id": 5 }
+```
+
+Answer:
+
+```json
+{ "success": false, "message": "AAIB-COM-00003 is not available.", "data": null }
+```
+
+</details>
+
 ### GET /api/allocations
 
 List, page by page.
 
-- **Permission:** `requests.create` or `allocations.view`
+- **Sign-in:** needed. **Permission:** `requests.create` or `allocations.view`
 - **Query:** `view`, `status`, `branch_id`, `mine`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `rows[]` (id, allocation_no, asset_id, stock_item_id, quantity, stock_transaction_id, user_id, branch_id, department_id, request_id, issued_by, issued_at, expected_return, condition_out, …), `pager`, `total`
 
@@ -1758,7 +2318,7 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `allocations.manage`
+- **Sign-in:** needed. **Permission:** `allocations.manage`
 - **Query:** `asset`
 - **Answer:** 200, `data`: `assets[]`, `users[]` (id, name), `asset`, `departments[]` (id, name), `items[]` (id, name), `branches[]` (id, name)
 
@@ -1766,7 +2326,7 @@ Choices for an empty form.
 
 One record.
 
-- **Permission:** `requests.create` or `allocations.view`
+- **Sign-in:** needed. **Permission:** `requests.create` or `allocations.view`
 - **Answer:** 200, `data`: `a` (id, allocation_no, asset_id, stock_item_id, quantity, stock_transaction_id, user_id, branch_id, department_id, request_id, issued_by, issued_at, expected_return, condition_out, …), `returns[]` (id, return_no, allocation_id, requested_by, reason, return_date, status, inspected_by, inspected_at, condition_in, resulting_status, damage_description, inspection_notes, created_at, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1774,7 +2334,7 @@ One record.
 
 Message on success: “Equipment issued.”
 
-- **Permission:** `allocations.manage`
+- **Sign-in:** needed. **Permission:** `allocations.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1802,11 +2362,58 @@ Message on success: “Equipment issued.”
 | POST | `/api/returns` | `requests.create` or `allocations.manage` |
 | POST | `/api/returns/{id}/inspect` | `allocations.manage` |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`POST /api/returns` as Staff, status **201**
+
+Request:
+
+```json
+{ "allocation_id": 1, "reason": "No longer needed", "return_date": "2026-12-31" }
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Return submitted for inspection.", "data": {"id": 1, "redirect": "/returns/1"} }
+```
+
+`GET /api/returns` as Inventory Officer, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": { "status": "", "branch_id": "", "mine": "", "from": "", "to": "", "q": "", "sort": "", "dir": "" },
+    "branches": [ {"id": 1, "name": "Head Office"} ],
+    "rows": [
+      {
+        "id": 1, "return_no": "RET-2026-00001", "allocation_id": 1, "requested_by": "5", "reason": "No longer needed", "return_date": "2026-12-31",
+        "status": "pending", "inspected_by": null, "inspected_at": null, "condition_in": null, "resulting_status": null, "damage_description": null,
+        "inspection_notes": null, "created_at": "2026-12-31 10:17:20", "updated_at": "2026-12-31 10:17:20", "allocation_no": "ALC-2026-00001",
+        "user_id": 5, "branch_id": 2, "issued_at": "2026-12-31 10:17:19", "condition_out": "good", "asset_id": 3, "asset_code": "AAIB-COM-00003",
+        "asset_name": "Laptop 3", "user_name": "Test Employee", "branch_name": "Test Branch", "inspector_name": null
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 1 },
+    "total": 1
+  }
+}
+```
+
+`GET /api/returns/999` as Inventory Officer, status **404**
+
+```json
+{ "success": false, "message": "The record does not exist or you do not have access to it.", "data": null }
+```
+
+</details>
+
 ### GET /api/returns
 
 List, page by page.
 
-- **Permission:** `requests.create` or `allocations.view`
+- **Sign-in:** needed. **Permission:** `requests.create` or `allocations.view`
 - **Query:** `status`, `branch_id`, `mine`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `rows[]`, `pager`, `total`
 
@@ -1814,7 +2421,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `requests.create` or `allocations.view`
+- **Sign-in:** needed. **Permission:** `requests.create` or `allocations.view`
 - **Answer:** 200, `data`: `r` (id, return_no, allocation_id, requested_by, reason, return_date, status, inspected_by, inspected_at, condition_in, resulting_status, damage_description, inspection_notes, created_at, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1822,7 +2429,7 @@ One record.
 
 Message on success: “Return submitted for inspection.”
 
-- **Permission:** `requests.create` or `allocations.manage`
+- **Sign-in:** needed. **Permission:** `requests.create` or `allocations.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1838,7 +2445,7 @@ Message on success: “Return submitted for inspection.”
 
 Message on success: “Return approved and asset status updated.”
 
-- **Permission:** `allocations.manage`
+- **Sign-in:** needed. **Permission:** `allocations.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1868,11 +2475,60 @@ Message on success: “Return approved and asset status updated.”
 | POST | `/api/transfers/{id}/receive` | `transfers.manage` or `transfers.branch` |
 | POST | `/api/transfers/{id}/cancel` | `transfers.manage` |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`POST /api/transfers` as Inventory Officer, status **201**
+
+Request:
+
+```json
+{ "kind": "asset", "asset_id": 4, "to_branch_id": 1, "reason": "Needed in the branch" }
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Transfer requested.", "data": {"id": 1, "redirect": "/transfers/1"} }
+```
+
+`GET /api/transfers` as Inventory Officer, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": { "view": "", "status": "", "branch_id": "", "from": "", "to": "", "q": "", "sort": "", "dir": "" },
+    "branches": [ {"id": 1, "name": "Head Office"} ],
+    "rows": [
+      {
+        "id": 1, "transfer_no": "TRF-2026-00001", "asset_id": 4, "stock_item_id": null, "quantity": "1", "from_branch_id": 2, "to_branch_id": 1,
+        "to_department_id": null, "reason": "Needed in the branch", "status": "requested", "requested_by": "3", "reviewed_by": null,
+        "reviewed_at": null, "approved_by": null, "approved_at": null, "dispatched_by": null, "dispatched_at": null, "received_by": null,
+        "received_at": null, "decision_note": null, "dispatch_note": null, "receipt_note": null, "created_at": "2026-12-31 10:17:20",
+        "updated_at": "2026-12-31 10:17:20", "asset_code": "AAIB-COM-00004", "asset_name": "Laptop 4", "unit": null, "reviewer_name": null,
+        "dispatcher_name": null, "from_name": "Test Branch", "to_name": "Head Office", "department_name": null,
+        "requester_name": "Test Inventory Officer", "approver_name": null, "receiver_name": null
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 1 },
+    "total": 1
+  }
+}
+```
+
+`GET /api/transfers` as Staff, status **403**
+
+```json
+{ "success": false, "message": "You do not have permission to do this.", "data": null, "code": "forbidden" }
+```
+
+</details>
+
 ### GET /api/transfers
 
 List, page by page.
 
-- **Permission:** `transfers.view`
+- **Sign-in:** needed. **Permission:** `transfers.view`
 - **Query:** `view`, `status`, `branch_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `rows[]`, `pager`, `total`
 
@@ -1880,7 +2536,7 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `transfers.manage`
+- **Sign-in:** needed. **Permission:** `transfers.manage`
 - **Query:** `asset`, `item`
 - **Answer:** 200, `data`: `assets[]`, `branches[]` (id, name), `departments[]` (id, name), `asset`, `items[]` (id, name), `item`
 
@@ -1888,7 +2544,7 @@ Choices for an empty form.
 
 One record.
 
-- **Permission:** `transfers.view`
+- **Sign-in:** needed. **Permission:** `transfers.view`
 - **Answer:** 200, `data`: `t` (id, transfer_no, asset_id, stock_item_id, quantity, from_branch_id, to_branch_id, to_department_id, reason, status, requested_by, reviewed_by, reviewed_at, approved_by, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -1896,7 +2552,7 @@ One record.
 
 Message on success: “Transfer requested.”
 
-- **Permission:** `transfers.manage`
+- **Sign-in:** needed. **Permission:** `transfers.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1917,7 +2573,7 @@ Message on success: “Transfer requested.”
 
 Message on success: “Review recorded. The transfer now waits for approval.”
 
-- **Permission:** `transfers.manage` or `transfers.approve` or `transfers.branch`
+- **Sign-in:** needed. **Permission:** `transfers.manage` or `transfers.approve` or `transfers.branch`
 - **Answer:** 200, no `data`
 - **Errors:** 409 “This step belongs to another branch.”; 404 no such record, or not yours to see
 
@@ -1925,7 +2581,7 @@ Message on success: “Review recorded. The transfer now waits for approval.”
 
 Message on success: “Dispatch recorded. The receiving branch can now confirm the arrival.”
 
-- **Permission:** `transfers.manage`
+- **Sign-in:** needed. **Permission:** `transfers.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1939,7 +2595,7 @@ Message on success: “Dispatch recorded. The receiving branch can now confirm t
 
 Message on success: “Transfer approved. It can now be dispatched.”
 
-- **Permission:** `transfers.approve`
+- **Sign-in:** needed. **Permission:** `transfers.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1953,7 +2609,7 @@ Message on success: “Transfer approved. It can now be dispatched.”
 
 Message on success: “Transfer rejected.”
 
-- **Permission:** `transfers.approve`
+- **Sign-in:** needed. **Permission:** `transfers.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1967,7 +2623,7 @@ Message on success: “Transfer rejected.”
 
 Message on success: “Arrival confirmed. The receiving branch now holds it.”
 
-- **Permission:** `transfers.manage` or `transfers.branch`
+- **Sign-in:** needed. **Permission:** `transfers.manage` or `transfers.branch`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -1981,7 +2637,7 @@ Message on success: “Arrival confirmed. The receiving branch now holds it.”
 
 Message on success: “Transfer cancelled.”
 
-- **Permission:** `transfers.manage`
+- **Sign-in:** needed. **Permission:** `transfers.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 409 “This transfer is dispatched, so this step is not possible now.”; 404 no such record, or not yours to see
 
@@ -2012,11 +2668,90 @@ Message on success: “Transfer cancelled.”
 | POST | `/api/tickets/{id}/accept` | `tickets.work` |
 | PUT | `/api/tickets/{id}` | `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory` |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`POST /api/tickets` as Staff, status **201**
+
+Request:
+
+```json
+{ "subject": "Printer does not print", "description": "The printer in room 2 shows an error.", "category_id": 8, "priority": "medium" }
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Your ticket was submitted. You will be notified about the progress.", "data": {"id": 1, "redirect": "/tickets/1"} }
+```
+
+`GET /api/tickets` as Super Admin, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": {
+      "status": "", "priority": "", "category_id": "", "branch_id": "", "department_id": "", "technician_id": "", "asset_id": "", "view": "",
+      "from": "", "to": "", "due_from": "", "due_to": "", "q": "", "sort": "", "dir": ""
+    },
+    "oversee": true,
+    "categories": [ {"id": 8, "name": "Building Maintenance"} ],
+    "departments": [ {"id": 1, "name": "Administration"} ], "branches": [ {"id": 1, "name": "Head Office"} ],
+    "technicians": [ {"id": 1, "name": "Test Super Admin (T-001)"} ],
+    "rows": [
+      {
+        "id": 1, "ticket_no": "TKT-2026-00001", "requester_id": 5, "branch_id": 2, "department_id": 1, "asset_id": null, "category_id": 8,
+        "subject": "Printer does not print", "description": "The printer in room 2 shows an error.", "priority": "medium", "status": "submitted",
+        "waiting_for": null, "technician_id": null, "first_response_at": null, "response_due_at": null, "resolution_due_at": null, "due_at": null,
+        "resolution": null, "resolved_at": null, "closed_at": null, "response_notified_for": null, "due_notified_for": null,
+        "overdue_notified_for": null, "created_at": "2026-12-31 10:17:21", "updated_at": "2026-12-31 10:17:21",
+        "category_name": "Building Maintenance", "requester_name": "Test Employee", "requester_no": "T-005", "requester_email": "staff@aaib.test",
+        "requester_phone": null, "branch_name": "Test Branch", "department_name": "Administration", "technician_name": null, "asset_code": null,
+        "asset_name": null, "asset_model": null, "asset_serial": null, "asset_status": null, "asset_condition": null, "warranty_expiry": null,
+        "feedback_id": null, "rating": null, "scale": null, "feedback": null, "feedback_at": null
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 1 },
+    "total": 1
+  }
+}
+```
+
+`POST /api/tickets/1/assign` as Super Admin, status **200**
+
+Request:
+
+```json
+{ "technician_id": 6, "note": "Please look today" }
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Ticket assigned.", "data": null }
+```
+
+`POST /api/tickets/1/status` as Super Admin, status **409**
+
+Request:
+
+```json
+{ "status": "closed" }
+```
+
+Answer:
+
+```json
+{ "success": false, "message": "You cannot change this ticket from Assigned to Closed.", "data": null }
+```
+
+</details>
+
 ### GET /api/ticket-feedback
 
 List, page by page.
 
-- **Permission:** `tickets.view` or `tickets.assign`
+- **Sign-in:** needed. **Permission:** `tickets.view` or `tickets.assign`
 - **Query:** `technician_id`, `branch_id`, `rating`, `state`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `technicians[]` (id, name), `branches[]` (id, name), `rows[]` (id, ticket_id, user_id, technician_id, rating, scale, comment, created_at, withdrawn_at, withdrawn_by, withdraw_reason, active_ticket_id, ticket_no, subject, …), `pager`, `total`
 
@@ -2024,7 +2759,7 @@ List, page by page.
 
 Message on success: “Feedback withdrawn. The requester can give it again.”
 
-- **Permission:** `tickets.assign`
+- **Sign-in:** needed. **Permission:** `tickets.assign`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2038,7 +2773,7 @@ Message on success: “Feedback withdrawn. The requester can give it again.”
 
 List, page by page.
 
-- **Permission:** `tickets.view` or `tickets.assign` or `tickets.work`
+- **Sign-in:** needed. **Permission:** `tickets.view` or `tickets.assign` or `tickets.work`
 - **Query:** `event`, `status`, `branch_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `rows[]` (id, ticket_id, user_id, event, from_status, to_status, note, created_at, full_name, ticket_no, subject), `pager`, `total`
 
@@ -2046,7 +2781,7 @@ List, page by page.
 
 Data of the page.
 
-- **Permission:** `tickets.policies`
+- **Sign-in:** needed. **Permission:** `tickets.policies`
 - **Query:** `view=workflow`
 - **Answer:** 200, `data`: `view`, `policies` (low, medium, high, critical), `rules` (sla_calendar, sla_days, sla_start, sla_end, sla_holidays, ticket_reminder_hours, ticket_reopen_days, ticket_feedback_scale), `steps[]` (id, from_status, to_status, by_manager, by_technician, by_requester, note_required, is_active, updated_by, updated_at)
 
@@ -2054,7 +2789,7 @@ Data of the page.
 
 Message on success: “Step added.”
 
-- **Permission:** `tickets.policies`
+- **Sign-in:** needed. **Permission:** `tickets.policies`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2070,7 +2805,7 @@ Message on success: “Step added.”
 
 Message on success: “Targets saved. They apply to new tickets.”
 
-- **Permission:** `tickets.policies`
+- **Sign-in:** needed. **Permission:** `tickets.policies`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2095,7 +2830,7 @@ Message on success: “Targets saved. They apply to new tickets.”
 
 Message on success: “Rules saved.”
 
-- **Permission:** `tickets.policies`
+- **Sign-in:** needed. **Permission:** `tickets.policies`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2116,7 +2851,7 @@ Message on success: “Rules saved.”
 
 Message on success: “Workflow saved.”
 
-- **Permission:** `tickets.policies`
+- **Sign-in:** needed. **Permission:** `tickets.policies`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2130,14 +2865,14 @@ Message on success: “Workflow saved.”
 
 Data of the page.
 
-- **Permission:** `tickets.view` or `tickets.assign`
+- **Sign-in:** needed. **Permission:** `tickets.view` or `tickets.assign`
 - **Answer:** 200, `data`: `rows[]` (id, employee_no, full_name, profile_image, job_position, branch_name, open, waiting, in_progress, pending, critical, overdue, resolved, jobs), `chart` (title, type, labels, series, empty, basis, note), `unassigned[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …)
 
 ### GET /api/tickets
 
 List, page by page.
 
-- **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
+- **Sign-in:** needed. **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
 - **Query:** `status`, `priority`, `category_id`, `branch_id`, `department_id`, `technician_id`, `asset_id`, `view`, `from`, `to`, `due_from`, `due_to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `oversee`, `categories[]` (id, name), `departments[]` (id, name), `branches[]` (id, name), `technicians[]` (id, name), `rows[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `pager`, `total`
 
@@ -2145,7 +2880,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
+- **Sign-in:** needed. **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
 - **Answer:** 200, `data`: `t` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `internal`, `busy`, `allow` (comment, accept, edit, isAssignee, isManager, giveFeedback), `sla` (response, resolution), `next[]`, `comments[]` (id, ticket_id, parent_id, user_id, body, is_internal, created_at, full_name, role_name), `attachments[]` (id, ticket_id, comment_id, kind, original_name, mime_type, size_bytes, uploaded_by, created_at, full_name), `history[]` (id, ticket_id, user_id, event, from_status, to_status, note, created_at, full_name), `assignments[]` (id, ticket_id, technician_id, assigned_by, note, due_at, status, assigned_at, accepted_at, ended_at, technician_name, assigner_name), `canAssign`, `technicians[]` (id, employee_no, full_name, profile_image, job_position, branch_name, open, waiting, in_progress, pending, critical, overdue, resolved, jobs), `requests[]` (id, request_no, maintenance_type, requested_date, status, maintenance_id, readable), `maintenance[]` (id, maintenance_no, maintenance_type, scheduled_date, completed_at, result, status, technician_name, readable), `earlier[]` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2153,7 +2888,7 @@ One record.
 
 The record and the choices for its form.
 
-- **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
+- **Sign-in:** needed. **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
 - **Answer:** 200, `data`: `t` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `categories[]` (id, name), `assets[]` (id, name), `asset`, `policies` (low, medium, high, critical), `ownPriority`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2161,7 +2896,7 @@ The record and the choices for its form.
 
 Choices for an empty form.
 
-- **Permission:** `tickets.create`
+- **Sign-in:** needed. **Permission:** `tickets.create`
 - **Query:** `asset`
 - **Answer:** 200, `data`: `t`, `categories[]` (id, name), `assets[]` (id, name), `asset`, `policies` (low, medium, high, critical), `ownPriority`
 
@@ -2169,7 +2904,7 @@ Choices for an empty form.
 
 Message on success: “Ticket status updated.”
 
-- **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
+- **Sign-in:** needed. **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2185,7 +2920,7 @@ Message on success: “Ticket status updated.”
 
 Message on success: “Comment added.”
 
-- **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
+- **Sign-in:** needed. **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2202,7 +2937,7 @@ Message on success: “Comment added.”
 
 Message on success: “Files added.”
 
-- **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
+- **Sign-in:** needed. **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2216,7 +2951,7 @@ Message on success: “Files added.”
 
 Message on success: “Thank you for your feedback.”
 
-- **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
+- **Sign-in:** needed. **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2231,7 +2966,7 @@ Message on success: “Thank you for your feedback.”
 
 Message on success: “Your ticket was submitted. You will be notified about the progress.”
 
-- **Permission:** `tickets.create`
+- **Sign-in:** needed. **Permission:** `tickets.create`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2250,7 +2985,7 @@ Message on success: “Your ticket was submitted. You will be notified about the
 
 Message on success: “Ticket assigned.”
 
-- **Permission:** `tickets.assign`
+- **Sign-in:** needed. **Permission:** `tickets.assign`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2266,7 +3001,7 @@ Message on success: “Ticket assigned.”
 
 Message on success: “Ticket plan updated.”
 
-- **Permission:** `tickets.assign`
+- **Sign-in:** needed. **Permission:** `tickets.assign`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2282,7 +3017,7 @@ Message on success: “Ticket plan updated.”
 
 Message on success: “Assignment accepted.”
 
-- **Permission:** `tickets.work`
+- **Sign-in:** needed. **Permission:** `tickets.work`
 - **Answer:** 200, no `data`
 - **Errors:** 409 “There is no new assignment for you to accept.”; 404 no such record, or not yours to see
 
@@ -2290,7 +3025,7 @@ Message on success: “Assignment accepted.”
 
 Message on success: “Ticket saved.”
 
-- **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
+- **Sign-in:** needed. **Permission:** `tickets.create` or `tickets.view` or `tickets.work` or `tickets.assign` or `tickets.inventory`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2370,11 +3105,80 @@ Message on success: “Ticket saved.”
 | PUT | `/api/maintenance/checklists/{id}` | `maintenance.settings` |
 | PUT | `/api/maintenance/expenses/{id}` | `maintenance.manage` or `maintenance.work` or `maintenance.approve` |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`POST /api/maintenance` as Super Admin, status **201**
+
+Request:
+
+```json
+{
+  "asset_id": 1, "maintenance_type": "corrective", "priority": "medium", "problem_description": "Does not start", "technician_id": 6,
+  "scheduled_date": "2026-12-31"
+}
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Maintenance created.", "data": {"id": 1, "redirect": "/maintenance/1"} }
+```
+
+`GET /api/maintenance` as Super Admin, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": {
+      "view": "", "status": "", "type": "", "priority": "", "branch_id": "", "department_id": "", "category_id": "", "technician_id": "",
+      "asset_id": "", "overdue": "", "from": "", "to": "", "q": "", "sort": "", "dir": ""
+    },
+    "technicians": [ {"id": 1, "name": "Test Super Admin (T-001)"} ],
+    "branches": [ {"id": 1, "name": "Head Office"} ], "departments": [ {"id": 1, "name": "Administration"} ],
+    "categories": [ {"id": 1, "name": "Computer Equipment"} ],
+    "rows": [
+      {
+        "id": 1, "maintenance_no": "MNT-2026-00001", "asset_id": 1, "branch_id": 1, "ticket_id": null, "request_id": null, "schedule_id": null,
+        "occurrence_date": null, "maintenance_type": "corrective", "priority": "medium", "problem_description": "Does not start", "technician_id": 6,
+        "scheduled_date": "2026-12-31", "start_time": null, "end_time": null, "expected_completion": null, "started_at": null, "completed_at": null,
+        "condition_before": null, "diagnosis": null, "work_performed": null, "labour_details": null, "inspection_details": null,
+        "recommendations": null, "result": null, "condition_after": null, "next_service_date": null, "submitted_by": null, "submitted_at": null,
+        "verified_by": null, "verified_at": null, "verification_note": null, "status": "scheduled", "reminded_at": null, "overdue_notified_at": null,
+        "requested_by": "1", "created_at": "2026-12-31 10:17:21", "updated_at": "2026-12-31 10:17:21", "asset_code": "AAIB-COM-00001",
+        "asset_name": "Laptop", "asset_status": "available", "asset_condition": "good", "category_name": "Computer Equipment",
+        "branch_name": "Head Office", "department_name": null, "technician_name": "Test Technician", "requester_name": "Test Super Admin",
+        "ticket_no": null, "schedule_title": null, "request_no": null, "request_by": null, "work_order_no": null, "work_order_id": null,
+        "work_order_status": null, "submitter_name": null, "verifier_name": null, "total_cost": "0.00", "is_late": false
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 1 },
+    "total": 1
+  }
+}
+```
+
+`POST /api/maintenance/1/status` as Technician, status **200**
+
+Request:
+
+```json
+{ "status": "in_progress" }
+```
+
+Answer:
+
+```json
+{ "success": true, "message": "Maintenance status updated.", "data": null }
+```
+
+</details>
+
 ### GET /api/maintenance
 
 List, page by page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Query:** `view`, `status`, `type`, `priority`, `branch_id`, `department_id`, `category_id`, `technician_id`, `asset_id`, `overdue`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `technicians[]` (id, name), `branches[]` (id, name), `departments[]` (id, name), `categories[]` (id, name), `rows[]` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …), `pager`, `total`
 
@@ -2382,7 +3186,7 @@ List, page by page.
 
 List, page by page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Query:** `type`, `branch_id`, `category_id`, `technician_id`, `asset_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `asset` (id, asset_code, name, category_id, description, serial_number, model, manufacturer, purchase_date, purchase_cost, invoice_no, supplier_id, warranty_start, warranty_expiry, …), `technicians[]` (id, name), `branches[]` (id, name), `departments[]` (id, name), `categories[]` (id, name), `rows[]` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …), `pager`, `total`
 
@@ -2390,7 +3194,7 @@ List, page by page.
 
 Data of the page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Query:** `month`, `type`, `branch_id`, `technician_id`, `asset_id`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `f` (filters used), `first`, `days` (2027-04-03), `months` (2025-12, 2026-01, 2026-02, 2026-03, 2026-04, 2026-05, 2026-06, 2026-07, 2026-08, 2026-09, 2026-10, 2026-11, 2026-12, 2027-01, …), `assets[]` (id, name), `branches[]` (id, name), `technicians[]` (id, name)
 
@@ -2398,7 +3202,7 @@ Data of the page.
 
 Choices for an empty form.
 
-- **Permission:** `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work`
 - **Query:** `ticket`, `asset`, `date`
 - **Answer:** 200, `data`: `ticket` (id, ticket_no, requester_id, branch_id, department_id, asset_id, category_id, subject, description, priority, status, waiting_for, technician_id, first_response_at, …), `assets[]` (id, name), `asset`, `date`, `technicians[]` (id, name), `templates[]` (id, name)
 
@@ -2406,7 +3210,7 @@ Choices for an empty form.
 
 One record.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Answer:** 200, `data`: `m` (is_late, id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, …), `costs`, `next[]`, `parts[]` (id, maintenance_id, stock_item_id, stock_transaction_id, part_name, description, quantity, unit_cost, used_on, request_key, recorded_by, created_at, voided_at, voided_by, …), `expenses[]` (id, maintenance_id, category, description, quantity, unit_cost, total, expense_date, status, void_reason, recorded_by, created_at, updated_at, maintenance_no, …), `allow` (work, accept, plan, review, correct, expense, order, request, ticket), `inspections[]` (id, inspection_no, maintenance_id, template_id, title, instructions, outcome, notes, inspector_id, completed_at, follow_up_ticket_id, created_by, created_at, updated_at, …), `assignments[]` (id, maintenance_id, technician_id, assigned_by, instructions, expected_completion, status, assigned_at, accepted_at, ended_at, open_maintenance_id, technician_name, assigner_name), `history[]` (id, maintenance_id, request_id, schedule_id, user_id, event, from_status, to_status, note, details, created_at, full_name), `files[]`, `order` (id, work_order_no, maintenance_id, instructions, required_parts, status, approved_by, approved_at, created_by, created_at, updated_at), `workload[]` (id, employee_no, full_name, phone, email, job_position, branch_name, department_name, open, waiting, in_progress, paused, reports, overdue, …), `canUseParts`, `stock[]` (id, name), `templates[]` (id, name)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2414,7 +3218,7 @@ One record.
 
 Data of the page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage`
 - **Query:** `branch_id`, `availability`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `f` (filters used), `rows[]` (id, employee_no, full_name, phone, email, job_position, branch_name, department_name, open, waiting, in_progress, paused, reports, overdue, …), `branches[]` (id, name), `unassigned[]` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …)
 
@@ -2422,14 +3226,14 @@ Data of the page.
 
 Data of the page.
 
-- **Permission:** `maintenance.settings`
+- **Sign-in:** needed. **Permission:** `maintenance.settings`
 - **Answer:** 200, `data`: `s` (currency, maintenance_reminder_days, maintenance_job_limit, maintenance_follow_up, maintenance_follow_up_category), `categories[]` (id, name)
 
 ### GET /api/maintenance/requests
 
 List, page by page.
 
-- **Permission:** `maintenance.request` or `maintenance.view` or `maintenance.manage` or `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.request` or `maintenance.view` or `maintenance.manage` or `maintenance.approve`
 - **Query:** `view`, `status`, `type`, `priority`, `branch_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `oversee`, `branches[]` (id, name), `rows[]` (id, request_no, asset_id, branch_id, department_id, ticket_id, inspection_id, requester_id, maintenance_type, priority, problem_description, requested_date, status, reviewed_by, …), `pager`, `total`
 
@@ -2437,7 +3241,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `maintenance.request` or `maintenance.view` or `maintenance.manage` or `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.request` or `maintenance.view` or `maintenance.manage` or `maintenance.approve`
 - **Answer:** 200, `data`: `r` (id, request_no, asset_id, branch_id, department_id, ticket_id, inspection_id, requester_id, maintenance_type, priority, problem_description, requested_date, status, reviewed_by, …), `allow` (edit, cancel, comment, review), `history[]` (id, maintenance_id, request_id, schedule_id, user_id, event, from_status, to_status, note, details, created_at, full_name), `files[]`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2445,7 +3249,7 @@ One record.
 
 Choices for an empty form.
 
-- **Permission:** `maintenance.request`
+- **Sign-in:** needed. **Permission:** `maintenance.request`
 - **Query:** `ticket`, `asset`
 - **Answer:** 200, `data`: `r`, `ticket`, `assets[]` (id, name), `asset`
 
@@ -2453,7 +3257,7 @@ Choices for an empty form.
 
 The record and the choices for its form.
 
-- **Permission:** `maintenance.request`
+- **Sign-in:** needed. **Permission:** `maintenance.request`
 - **Answer:** 200, `data`: `r` (id, request_no, asset_id, branch_id, department_id, ticket_id, inspection_id, requester_id, maintenance_type, priority, problem_description, requested_date, status, reviewed_by, …), `ticket`, `assets[]`, `asset`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2461,7 +3265,7 @@ The record and the choices for its form.
 
 List, page by page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage`
 - **Query:** `status`, `type`, `branch_id`, `technician_id`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `technicians[]` (id, name), `rows[]` (id, schedule_no, asset_id, title, description, maintenance_type, priority, recurrence, interval_days, start_date, end_date, next_due_date, start_time, end_time, …), `pager`, `total`
 
@@ -2469,7 +3273,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `maintenance.view` or `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage`
 - **Answer:** 200, `data`: `s` (id, schedule_no, asset_id, title, description, maintenance_type, priority, recurrence, interval_days, start_date, end_date, next_due_date, start_time, end_time, …), `dates[]`, `history[]` (id, maintenance_id, request_id, schedule_id, user_id, event, from_status, to_status, note, details, created_at, full_name), `jobs[]` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2477,7 +3281,7 @@ One record.
 
 Choices for an empty form.
 
-- **Permission:** `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.manage`
 - **Query:** `asset`
 - **Answer:** 200, `data`: `s`, `assets[]` (id, name), `technicians[]` (id, name), `templates[]` (id, name), `asset`
 
@@ -2485,7 +3289,7 @@ Choices for an empty form.
 
 The record and the choices for its form.
 
-- **Permission:** `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.manage`
 - **Answer:** 200, `data`: `s` (id, schedule_no, asset_id, title, description, maintenance_type, priority, recurrence, interval_days, start_date, end_date, next_due_date, start_time, end_time, …), `assets[]` (id, name), `technicians[]` (id, name), `templates[]` (id, name), `asset`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2493,7 +3297,7 @@ The record and the choices for its form.
 
 List, page by page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Query:** `status`, `type`, `branch_id`, `technician_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `technicians[]` (id, name), `rows[]` (id, work_order_no, maintenance_id, instructions, required_parts, status, approved_by, approved_at, created_by, created_at, updated_at, maintenance_no, maintenance_type, priority, …), `pager`, `total`
 
@@ -2501,7 +3305,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Answer:** 200, `data`: `o` (id, work_order_no, maintenance_id, instructions, required_parts, status, approved_by, approved_at, created_by, created_at, updated_at, maintenance_no, maintenance_type, priority, …), `m` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …), `allow` (edit, approve), `files[]`, `history[]` (id, maintenance_id, request_id, schedule_id, user_id, event, from_status, to_status, note, details, created_at, full_name)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2509,7 +3313,7 @@ One record.
 
 Data of the page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Answer:** 200, `data`: `o` (id, work_order_no, maintenance_id, instructions, required_parts, status, approved_by, approved_at, created_by, created_at, updated_at, maintenance_no, maintenance_type, priority, …), `m` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2517,7 +3321,7 @@ Data of the page.
 
 List, page by page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Query:** `outcome`, `branch_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `rows[]` (id, inspection_no, maintenance_id, template_id, title, instructions, outcome, notes, inspector_id, completed_at, follow_up_ticket_id, created_by, created_at, updated_at, …), `pager`, `total`
 
@@ -2525,7 +3329,7 @@ List, page by page.
 
 One record.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Answer:** 200, `data`: `i` (id, inspection_no, maintenance_id, template_id, title, instructions, outcome, notes, inspector_id, completed_at, follow_up_ticket_id, created_by, created_at, updated_at, …), `m` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …), `lines[]` (id, inspection_id, position, question, instructions, outcome, note, recorded_by, recorded_at, full_name), `edit`, `follow`, `categories[]` (id, name)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2533,7 +3337,7 @@ One record.
 
 List, page by page.
 
-- **Permission:** `maintenance.settings`
+- **Sign-in:** needed. **Permission:** `maintenance.settings`
 - **Query:** `category_id`, `active`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `categories[]` (id, name), `rows[]` (id, name, category_id, instructions, is_example, is_active, created_by, created_at, updated_at, category_name, questions, used), `pager`, `total`
 
@@ -2541,14 +3345,14 @@ List, page by page.
 
 Choices for an empty form.
 
-- **Permission:** `maintenance.settings`
+- **Sign-in:** needed. **Permission:** `maintenance.settings`
 - **Answer:** 200, `data`: `t`, `items[]`, `categories[]` (id, name)
 
 ### GET /api/maintenance/checklists/{id}/form
 
 The record and the choices for its form.
 
-- **Permission:** `maintenance.settings`
+- **Sign-in:** needed. **Permission:** `maintenance.settings`
 - **Answer:** 200, `data`: `t` (id, name, category_id, instructions, is_example, is_active, created_by, created_at, updated_at), `items[]` (id, template_id, position, question, instructions), `categories[]` (id, name)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2556,7 +3360,7 @@ The record and the choices for its form.
 
 List, page by page.
 
-- **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.view` or `maintenance.manage` or `maintenance.work`
 - **Query:** `state`, `branch_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `branches[]` (id, name), `rows[]` (id, maintenance_id, stock_item_id, stock_transaction_id, part_name, description, quantity, unit_cost, used_on, request_key, recorded_by, created_at, voided_at, voided_by, …), `pager`, `total`
 
@@ -2564,7 +3368,7 @@ List, page by page.
 
 List, page by page.
 
-- **Permission:** `maintenance.costs`
+- **Sign-in:** needed. **Permission:** `maintenance.costs`
 - **Query:** `category`, `status`, `branch_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `totals` (spare_parts, labour), `branches[]` (id, name), `rows[]` (id, maintenance_id, category, description, quantity, unit_cost, total, expense_date, status, void_reason, recorded_by, created_at, updated_at, maintenance_no, …), `pager`, `total`
 
@@ -2572,7 +3376,7 @@ List, page by page.
 
 The record and the choices for its form.
 
-- **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.approve`
 - **Answer:** 200, `data`: `e` (id, maintenance_id, category, description, quantity, unit_cost, total, expense_date, status, void_reason, recorded_by, created_at, updated_at), `m` (id, maintenance_no, asset_id, branch_id, ticket_id, request_id, schedule_id, occurrence_date, maintenance_type, priority, problem_description, technician_id, scheduled_date, start_time, …)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2580,7 +3384,7 @@ The record and the choices for its form.
 
 Message on success: “Maintenance created.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2607,7 +3411,7 @@ Message on success: “Maintenance created.”
 
 Message on success: “Maintenance status updated.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2622,7 +3426,7 @@ Message on success: “Maintenance status updated.”
 
 Message on success: “Progress recorded.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2637,7 +3441,7 @@ Message on success: “Progress recorded.”
 
 Message on success: “Assignment accepted.”
 
-- **Permission:** `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.work`
 - **Answer:** 200, no `data`
 - **Errors:** 409 “There is nothing to accept.”; 404 no such record, or not yours to see
 
@@ -2645,7 +3449,7 @@ Message on success: “Assignment accepted.”
 
 Message on success: “Report sent. The job is completed when it has been verified.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2667,7 +3471,7 @@ Message on success: “Report sent. The job is completed when it has been verifi
 
 Message on success: “Report approved. The job is completed and the asset is updated.”
 
-- **Permission:** `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2681,7 +3485,7 @@ Message on success: “Report approved. The job is completed and the asset is up
 
 Message on success: “Report returned to the technician.”
 
-- **Permission:** `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2695,7 +3499,7 @@ Message on success: “Report returned to the technician.”
 
 Message on success: “Report corrected. The earlier version stays in the history.”
 
-- **Permission:** `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2714,7 +3518,7 @@ Message on success: “Report corrected. The earlier version stays in the histor
 
 Message on success: “Request submitted. You will be notified about the decision.”
 
-- **Permission:** `maintenance.request`
+- **Sign-in:** needed. **Permission:** `maintenance.request`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2735,7 +3539,7 @@ Message on success: “Request submitted. You will be notified about the decisio
 
 Message on success: “Request cancelled.”
 
-- **Permission:** `maintenance.request`
+- **Sign-in:** needed. **Permission:** `maintenance.request`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2749,7 +3553,7 @@ Message on success: “Request cancelled.”
 
 Message on success: “Comment added.”
 
-- **Permission:** `maintenance.request` or `maintenance.manage` or `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.request` or `maintenance.manage` or `maintenance.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2764,7 +3568,7 @@ Message on success: “Comment added.”
 
 Message on success: “Review started.”
 
-- **Permission:** `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.approve`
 - **Answer:** 200, no `data`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2772,7 +3576,7 @@ Message on success: “Review started.”
 
 Message on success: “Request approved. Plan the date and the technician next.”
 
-- **Permission:** `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2786,7 +3590,7 @@ Message on success: “Request approved. Plan the date and the technician next.�
 
 Message on success: “Request rejected.”
 
-- **Permission:** `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2800,7 +3604,7 @@ Message on success: “Request rejected.”
 
 Message on success: “Schedule saved.”
 
-- **Permission:** `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2827,14 +3631,14 @@ Message on success: “Schedule saved.”
 
 Message on success: “Schedules checked. Nothing is due within the reminder period.”
 
-- **Permission:** `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.manage`
 - **Answer:** 200, no `data`
 
 ### POST /api/maintenance/schedules/{id}/status
 
 Message on success: “Schedule paused.”
 
-- **Permission:** `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2849,7 +3653,7 @@ Message on success: “Schedule paused.”
 
 Message on success: “Work order written. It must be approved before the work starts.”
 
-- **Permission:** `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2864,7 +3668,7 @@ Message on success: “Work order written. It must be approved before the work s
 
 Message on success: “Work order approved.”
 
-- **Permission:** `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.approve`
 - **Answer:** 200, no `data`
 - **Errors:** 404 no such record, or not yours to see
 
@@ -2872,7 +3676,7 @@ Message on success: “Work order approved.”
 
 Message on success: “Checklist added.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2887,7 +3691,7 @@ Message on success: “Checklist added.”
 
 Message on success: “Maintenance request created.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2901,7 +3705,7 @@ Message on success: “Maintenance request created.”
 
 Message on success: “Checklist saved.”
 
-- **Permission:** `maintenance.settings`
+- **Sign-in:** needed. **Permission:** `maintenance.settings`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2918,7 +3722,7 @@ Message on success: “Checklist saved.”
 
 Message on success: “Part recorded and taken from stock.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.parts`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.parts`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2937,7 +3741,7 @@ Message on success: “Part recorded and taken from stock.”
 
 Message on success: “Part returned to stock.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.parts`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.parts`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2951,7 +3755,7 @@ Message on success: “Part returned to stock.”
 
 Message on success: “Expense recorded.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2970,7 +3774,7 @@ Message on success: “Expense recorded.”
 
 Message on success: “Expense cancelled.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2984,7 +3788,7 @@ Message on success: “Expense cancelled.”
 
 Message on success: “Checklist deactivated. Earlier inspections keep their questions.”
 
-- **Permission:** `maintenance.settings`
+- **Sign-in:** needed. **Permission:** `maintenance.settings`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -2998,7 +3802,7 @@ Message on success: “Checklist deactivated. Earlier inspections keep their que
 
 Message on success: “Plan saved.”
 
-- **Permission:** `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3019,7 +3823,7 @@ Message on success: “Plan saved.”
 
 Message on success: “Maintenance settings saved.”
 
-- **Permission:** `maintenance.settings`
+- **Sign-in:** needed. **Permission:** `maintenance.settings`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3037,7 +3841,7 @@ Message on success: “Maintenance settings saved.”
 
 Message on success: “Request saved.”
 
-- **Permission:** `maintenance.request`
+- **Sign-in:** needed. **Permission:** `maintenance.request`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3055,7 +3859,7 @@ Message on success: “Request saved.”
 
 Message on success: “Schedule saved.”
 
-- **Permission:** `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3082,7 +3886,7 @@ Message on success: “Schedule saved.”
 
 Message on success: “Work order saved.”
 
-- **Permission:** `maintenance.manage`
+- **Sign-in:** needed. **Permission:** `maintenance.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3097,7 +3901,7 @@ Message on success: “Work order saved.”
 
 Message on success: “Inspection completed.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3114,7 +3918,7 @@ Message on success: “Inspection completed.”
 
 Message on success: “Checklist saved.”
 
-- **Permission:** `maintenance.settings`
+- **Sign-in:** needed. **Permission:** `maintenance.settings`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3131,7 +3935,7 @@ Message on success: “Checklist saved.”
 
 Message on success: “Expense saved.”
 
-- **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.approve`
+- **Sign-in:** needed. **Permission:** `maintenance.manage` or `maintenance.work` or `maintenance.approve`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3168,18 +3972,79 @@ Message on success: “Expense saved.”
 | PATCH | `/api/notifications/{id}/{read\|unread\|archive\|restore}` | signed in |
 | PUT | `/api/notifications/preferences` | signed in |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`GET /api/notifications/latest` as Technician, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "unread": 2,
+    "rows": [
+      {
+        "id": 25, "user_id": 6, "type": "maintenance_assigned", "category": "maintenance", "title": "Maintenance assigned to you",
+        "message": "MNT-2026-00001: AAIB-COM-00001 Laptop on 31 Dec 2026", "link": "maintenance/1", "event_key": null, "email_status": "none",
+        "email_attempts": 0, "email_next_at": null, "read_at": null, "archived_at": null, "created_at": "2026-12-31 10:17:21"
+      }
+    ]
+  }
+}
+```
+
+`GET /api/notifications` as Technician, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "f": { "view": "", "category": "", "from": "", "to": "", "q": "", "sort": "", "dir": "" },
+    "days": 365,
+    "rows": [
+      {
+        "id": 25, "user_id": 6, "type": "maintenance_assigned", "category": "maintenance", "title": "Maintenance assigned to you",
+        "message": "MNT-2026-00001: AAIB-COM-00001 Laptop on 31 Dec 2026", "link": "maintenance/1", "event_key": null, "email_status": "none",
+        "email_attempts": 0, "email_next_at": null, "read_at": null, "archived_at": null, "created_at": "2026-12-31 10:17:21"
+      }
+    ],
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 2 },
+    "total": 2
+  }
+}
+```
+
+`PATCH /api/notifications/25/read` as Technician, status **200**
+
+```json
+{
+  "success": true, "message": "Marked as read.",
+  "data": {
+    "unread": 1,
+    "rows": [
+      {
+        "id": 25, "user_id": 6, "type": "maintenance_assigned", "category": "maintenance", "title": "Maintenance assigned to you",
+        "message": "MNT-2026-00001: AAIB-COM-00001 Laptop on 31 Dec 2026", "link": "maintenance/1", "event_key": null, "email_status": "none",
+        "email_attempts": 0, "email_next_at": null, "read_at": "2026-12-31 10:17:22", "archived_at": null, "created_at": "2026-12-31 10:17:21"
+      }
+    ]
+  }
+}
+```
+
+</details>
+
 ### GET /api/announcements
 
 Data of the page.
 
-- **Permission:** `announcements.send`
+- **Sign-in:** needed. **Permission:** `announcements.send`
 - **Answer:** 200, `data`: `sent[]`, `branches[]` (id, name), `roles[]` (id, name)
 
 ### POST /api/announcements
 
 Message on success: “The announcement was sent.”
 
-- **Permission:** `announcements.send`
+- **Sign-in:** needed. **Permission:** `announcements.send`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3196,7 +4061,7 @@ Message on success: “The announcement was sent.”
 
 Data of the page.
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Query:** `view`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `view`, `problem`, `counts` (queued, sent, failed), `late`, `seen`, `s` (email_enabled, schedule_maintenance_create, schedule_maintenance, schedule_tickets, schedule_low_stock, schedule_warranty, schedule_emails, schedule_cleanup, schedule_backup, notification_retention_days, backup_keep_days), `last` (backup, cleanup, emails, low_stock, maintenance, maintenance_create, tickets, warranty), `rows[]` (id, job, source, started_at, finished_at, status, items, runs, message), `changed[]`
 
@@ -3204,14 +4069,14 @@ Data of the page.
 
 One entry.
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Answer:** 200, `data`: `slug`, `name`, `t` (subject, body, changed), `preview`
 
 ### POST /api/notification-settings/test
 
 Message on success: “The mail server accepted the test message. Check your inbox.”
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Answer:** 200, no `data`
 - **Errors:** 409 “No sender address: set email.fromEmail in the .env file.”
 
@@ -3219,28 +4084,28 @@ Message on success: “The mail server accepted the test message. Check your inb
 
 Message on success: “Failed messages are waiting to be sent again.”
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Answer:** 200, no `data`
 
 ### POST /api/notification-settings/run
 
 Message on success: “All jobs have run.”
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Answer:** 200, no `data`
 
 ### POST /api/notification-settings/templates/{name}/reset
 
 Message on success: “The original text is used again.”
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Answer:** 200, no `data`
 
 ### PUT /api/notification-settings
 
 Message on success: “Settings saved, but no e-mail can be sent yet. No sender address: set email.fromEmail in the .env file.”
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3264,7 +4129,7 @@ Message on success: “Settings saved, but no e-mail can be sent yet. No sender 
 
 Message on success: “Template saved.”
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3279,7 +4144,7 @@ Message on success: “Template saved.”
 
 List, page by page.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Query:** `view`, `category`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `days`, `rows[]` (id, user_id, type, category, title, message, link, event_key, email_status, email_attempts, email_next_at, read_at, archived_at, created_at), `pager`, `total`
 
@@ -3287,14 +4152,14 @@ List, page by page.
 
 Data of the page.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200, `data`: `unread`, `rows[]` (id, user_id, type, category, title, message, link, event_key, email_status, email_attempts, email_next_at, read_at, archived_at, created_at)
 
 ### GET /api/notifications/{id}
 
 One record.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200, `data`: `n` (id, user_id, type, category, title, message, link, event_key, email_status, email_attempts, email_next_at, read_at, archived_at, created_at)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -3302,21 +4167,21 @@ One record.
 
 Data of the page.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200, `data`: `off[]`, `ready`, `address`
 
 ### POST /api/notifications/read-all
 
 Message on success: “All notifications are marked as read.”
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200, `data`: `unread`, `rows[]` (id, user_id, type, category, title, message, link, event_key, email_status, email_attempts, email_next_at, read_at, archived_at, created_at)
 
 ### PATCH /api/notifications/{id}/{read|unread|archive|restore}
 
 Message on success: “Marked as read.”
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200, `data`: `unread`, `rows[]` (id, user_id, type, category, title, message, link, event_key, email_status, email_attempts, email_next_at, read_at, archived_at, created_at)
 - **Errors:** 404 no such record, or not yours to see
 
@@ -3324,7 +4189,7 @@ Message on success: “Marked as read.”
 
 Message on success: “Your choice was saved.”
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3345,18 +4210,67 @@ Message on success: “Your choice was saved.”
 | GET | `/api/reports/{report}` | that of the report |
 | GET | `/api/reports/{report}/{pdf\|excel\|csv\|print}` | that of the report |
 
+<details><summary><b>Examples of requests and answers</b></summary>
+
+`GET /api/reports/total-inventory` as Super Admin, status **200**
+
+```json
+{
+  "success": true, "message": "",
+  "data": {
+    "report": {
+      "dateLabel": "Purchased", "employeeLabel": "Held by", "title": "Complete asset register",
+      "about": "Every registered asset, including disposed ones.",
+      "statuses": [ "available", "allocated", "under_maintenance" ],
+      "key": "total-inventory",
+      "has": {
+        "date": true, "periodInQuery": false, "branch": true, "branchInQuery": false, "category": true, "status": true, "priority": false,
+        "type": false, "search": true
+      },
+      "columns": [ {"key": "asset_code", "heading": "Asset ID", "format": "text"} ]
+    },
+    "f": {
+      "from": "", "to": "", "branch_id": "", "category_id": "", "status": "", "priority": "", "technician_id": "", "asset_id": "", "type": "",
+      "department_id": "", "employee_id": "", "q": "", "sort": "", "dir": ""
+    },
+    "rows": [
+      {
+        "asset_code": "AAIB-COM-00001", "name": "Laptop", "category": "Computer Equipment", "serial_number": "SN-1001", "model": null,
+        "branch": "Head Office", "department": null, "location": null, "asset_condition": "good", "status": "under_maintenance",
+        "purchase_date": "2026-12-01", "purchase_cost": "150000.00", "invoice_no": null, "manufacturer": null, "supplier": null,
+        "warranty_start": null, "warranty_expiry": null, "warranty_days": null, "disposed_at": null, "disposal_reason": null, "holder": null
+      }
+    ],
+    "total": 5, "sums": { "purchase_cost": 150000 },
+    "pager": { "page": 1, "pages": 1, "perPage": 15, "total": 5 },
+    "branches": [ {"id": 1, "name": "Head Office"} ], "technicians": [], "departments": [ {"id": 1, "name": "Administration"} ],
+    "employees": [ {"id": 8, "name": "Example Employee (E-101)"} ],
+    "assets": [],
+    "categories": [ {"id": 1, "name": "Computer Equipment"} ]
+  }
+}
+```
+
+`GET /api/reports/total-inventory` as Staff, status **404**
+
+```json
+{ "success": false, "message": "The record does not exist or you do not have access to it.", "data": null }
+```
+
+</details>
+
 ### GET /api/reports
 
 Data of the page.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200, `data`: `groups[]` (name, reports)
 
 ### GET /api/reports/{report}
 
 The report with its filters, rows and totals.
 
-- **Permission:** that of the report
+- **Sign-in:** needed. **Permission:** that of the report
 - **Query:** `from`, `to`, `branch_id`, `category_id`, `status`, `priority`, `technician_id`, `asset_id`, `type`, `department_id`, `employee_id`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `report` (dateLabel, employeeLabel, title, about, statuses, key, has, columns), `f` (filters used), `rows[]` (maintenance_no, work_order_no, asset_code, asset, maintenance_type, priority, branch, technician, ticket_no, problem_description, created_at, scheduled_date, expected_completion, started_at, …), `total`, `sums` (assigned, resolved, open, overdue, maintenance), `pager`, `branches[]` (id, name), `technicians[]` (id, name), `departments[]` (id, name), `employees[]` (id, name), `assets[]` (id, name), `categories[]` (id, name)
 
@@ -3364,7 +4278,7 @@ The report with its filters, rows and totals.
 
 The report as a file; `print` returns the data for the print page.
 
-- **Permission:** that of the report
+- **Sign-in:** needed. **Permission:** that of the report
 - **Query:** `from`, `to`, `branch_id`, `category_id`, `status`, `priority`, `technician_id`, `asset_id`, `type`, `department_id`, `employee_id`, `q`, `sort`, `dir`
 - **Answer:** 200, `data`: `report` (dateLabel, employeeLabel, title, about, statuses, key, has, columns), `rows[]` (ticket_no, subject, category, priority, status, requester, branch, department, technician, created_at, due_at, age_days, waiting_for, first_response_at, …), `total`, `sums` (assigned, resolved, open, overdue, maintenance), `criteria`, `truncated`
 
@@ -3380,7 +4294,7 @@ The report as a file; `print` returns the data for the print page.
 
 List, page by page.
 
-- **Permission:** `audit.view`
+- **Sign-in:** needed. **Permission:** `audit.view`
 - **Query:** `module`, `action`, `record_type`, `record_id`, `user_id`, `from`, `to`, `q`, `sort`, `dir`, `page`
 - **Answer:** 200, `data`: `f` (filters used), `modules` (allocations, assets, auth, maintenance, stock, suppliers, tickets), `actions` (access_denied, asset_created, asset_updated, created, equipment_allocated, maintenance_created, maintenance_expense_added, maintenance_part_added, maintenance_planned, maintenance_request_approved, maintenance_request_created, maintenance_status_changed, schedule_created, stock_issue, …), `types` (allocation, asset, maintenance, maintenance_request, maintenance_schedule, stock_item, stock_transaction, supplier, ticket, user, work_order), `users[]` (id, name), `rows[]` (id, user_id, action, module, record_type, record_id, description, old_values, new_values, ip_address, created_at, full_name, employee_no, page), `pager`, `total`
 
@@ -3388,14 +4302,14 @@ List, page by page.
 
 Data of the page.
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Answer:** 200, `data`: `s` (org_name, org_short_name, system_name, org_address, org_phone, org_email, logo_file, items_per_page, ticket_reopen_days, ticket_reminder_hours, ticket_feedback_scale, sla_calendar, sla_days, sla_start, …)
 
 ### PUT /api/settings
 
 Message on success: “Settings saved.”
 
-- **Permission:** `settings.manage`
+- **Sign-in:** needed. **Permission:** `settings.manage`
 - **Body:**
 
 | Field | Required | Meaning |
@@ -3431,14 +4345,14 @@ Message on success: “Settings saved.”
 
 The file itself, not JSON.
 
-- **Permission:** public
+- **Sign-in:** not needed
 - **Answer:** 200
 
 ### GET /api/files/avatar/{id}
 
 The file itself, not JSON.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Answer:** 200
 - **Errors:** 404 no such record, or not yours to see
 
@@ -3446,7 +4360,7 @@ The file itself, not JSON.
 
 The file itself, not JSON.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Query:** `download=1`
 - **Answer:** 200
 - **Errors:** 404 no such record, or not yours to see
@@ -3455,7 +4369,7 @@ The file itself, not JSON.
 
 The file itself, not JSON.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Query:** `download=1`
 - **Answer:** 200
 - **Errors:** 404 no such record, or not yours to see
@@ -3464,7 +4378,7 @@ The file itself, not JSON.
 
 The file itself, not JSON.
 
-- **Permission:** signed in
+- **Sign-in:** needed. **Permission:** none, every employee
 - **Query:** `download=1`
 - **Answer:** 200
 - **Errors:** 404 no such record, or not yours to see
